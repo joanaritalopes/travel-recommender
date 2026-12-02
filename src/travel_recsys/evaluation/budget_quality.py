@@ -1,7 +1,8 @@
 import pandas as pd
-
-from travel_recsys.evaluation.tag_quality import BUDGET_CHECK_CITIES, N_EXTREMES
 from travel_recsys.features.f053budget import BUDGET_HYPOTHESES, budget_output_path
+
+BUDGET_CHECK_CITIES = ["Zurich", "Geneva", "Oslo", "Lisbon", "Mexico City", "Kraków", "Bangkok", "Hanoi"]
+N_EXTREMES = 10
 
 
 def score_columns() -> list[str]:
@@ -11,6 +12,9 @@ def score_columns() -> list[str]:
 
 def known_cities(budget, columns) -> pd.DataFrame:
     """Budget scores of well-known cities for every method, side by side."""
+    missing = sorted(set(BUDGET_CHECK_CITIES) - set(budget["title"]))
+    if missing:
+        print(f"not in the data: {missing}")
     found = budget[budget["title"].isin(BUDGET_CHECK_CITIES)]
     return found[["title"] + columns].round(2)
 

@@ -112,6 +112,8 @@ python -m travel_recsys.data.d03clean_text
 python -m travel_recsys.features.f04embeddings
 caffeinate -i python -m travel_recsys.features.f050tags
 python -m travel_recsys.features.f051tags_embedding
+python -m travel_recsys.features.f052relative_tags
+python -m travel_recsys.features.f053budget
 ```
 
 Steps 5a and 5b are independent of each other. The zero-shot tagging step is the slowest, taking up to an hour or more depending on the model.
