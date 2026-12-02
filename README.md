@@ -32,6 +32,9 @@ flowchart TD
 | 5a | `features/f050tags.py` | `city_texts.jsonl` | `artifacts/city_tags_<model>.csv` |
 | 5b | `features/f051tags_embedding.py` | `city_embeddings.npy`, `city_index.csv` | `artifacts/city_tags_embedding.csv` |
 | 5c | `evaluation/label_correlation.py` | `city_tags_<model>.csv` | `reports/label_correlations_<model>.csv` |
+| 5d | `features/f052relative_tags.py` | `city_tags_<model>.csv` | `artifacts/city_tags_relative_<model>.csv` |
+| 5e | `features/f053budget.py` | `city_texts.jsonl` | `artifacts/city_budget_<model>.csv`, `artifacts/budget_chunks_<hypothesis>_<model>.csv` |
+| 5f | `evaluation/budget_quality.py` | `city_budget_<model>.csv` | printed checks |
 | 6 | Tagging comparison | outputs of 5a and 5b |
 | 7 | Content-based recommender | embeddings and tags |
 | 8 | Evaluation | recommender output |
@@ -72,6 +75,16 @@ To check that the labels capture distinct information, activity scores were comp
 
 ### Baseline: embedding similarity for tagging
 As a baseline, the same labels are scored by cosine similarity between each label sentence and each city's embedding, using the same template and embedding model, so only the method differs. It is far cheaper, since city embeddings already exist. An early observation: because a city's embedding averages all its sections, cities focused on one theme score higher on it than multi-faceted cities, so small beach towns outrank major cities that also have excellent beaches. The zero-shot method takes the strongest chunk instead of the average and should not have this weakness. The two methods will be compared with per-label rank correlation, agreement on each label's top cities, and manual review of cities where they disagree.
+
+### Relative activity tags
+With a fixed threshold of 0.75, three labels were assigned to most cities: food (86%), shopping (73%) and history (66%). The cause is Wikivoyage's structure rather than the cities: every guide has an Eat section, a Buy section and usually a History subsection, and since each label takes its strongest chunk, those sections almost always produce a high score. A tag that nearly every city has cannot help a user choose.
+
+Tags are therefore assigned relative to other cities: a city gets a label when it is in the top 30% of cities for that label and its score is at least 0.75. Percentile ranks make every label comparable regardless of how its scores are distributed, and the absolute floor prevents labels that are already rare, such as beaches, from being filled up with weak matches. Each label now covers at most 30% of cities. A share of 30% was chosen over 25% because it left fewer cities without tags while keeping tags distinctive.
+
+### Budget estimation: what worked and what didn't
+Estimating how expensive a city is turned out to be the hardest part of tagging. The first version, averaging "affordable" vs "expensive" scores over all chunks, squeezed most large cities around 0.5, because most chunks say nothing about prices. Four variants were then compared: two hypotheses ("Visiting this place is affordable / expensive" and "Prices here are low / high"), each aggregated either over all chunks or over confident chunks only (scores below 0.3 or above 0.7). Hotel information from the Sleep section was added as a cost signal.
+
+Averaging confident chunks fixed the squeeze and identified affordable destinations well, for example Hanoi at 0.04 and Bangkok at 0.21. None of the variants, however, could separate expensive cities from mid-range ones: Zurich and Lisbon received the same score. The underlying reason is that travel guides describe prices relative to the local context ("cheaper than Amsterdam", "pricier than the rest of the country"), so the text supports comparisons within a region but not a single global scale. Budget is therefore used only as a soft signal in recommendations, for cities with at least three confident chunks, and never as a filter. A country-level price index could provide the missing global scale in a later version.
 
 ## Project structure
 
@@ -132,6 +145,7 @@ Steps 5a and 5b are independent of each other. The zero-shot tagging step is the
 - `deberta-v3-base-zeroshot-v2.0` vs `deberta-v3-large-zeroshot-v2.0` for tagging
 - Including the Buy section as a budget signal
 - An improved embedding baseline that takes the maximum similarity over chunks instead of the city average
+- A country-level price index combined with text-based budget scores
 
 ## Data sources and licenses
 
