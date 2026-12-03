@@ -1,0 +1,59 @@
+{
+  "questions": [
+    {
+      "text": "Your alarm goes off at 6am.",
+      "options": [
+        {"text": "Sunrise hike", "labels": ["hiking", "nature"]},
+        {"text": "Snooze, brunch at noon", "labels": ["relaxation", "food"]}
+      ]
+    },
+    {
+      "text": "It's 11pm on your trip.",
+      "options": [
+        {"text": "Rooftop bar", "labels": ["nightlife"]},
+        {"text": "Early night, big day of sightseeing tomorrow", "labels": ["history", "architecture"]}
+      ]
+    },
+    {
+      "text": "A rainy afternoon.",
+      "options": [
+        {"text": "Museum hopping", "labels": ["museums", "art"]},
+        {"text": "Spa, or a café with a book", "labels": ["relaxation"]}
+      ]
+    },
+    {
+      "text": "You get lost in the city.",
+      "options": [
+        {"text": "Wander the old streets and churches", "labels": ["history", "architecture"]},
+        {"text": "Follow the smell of street food", "labels": ["food"]}
+      ]
+    },
+    {
+      "text": "Pick a souvenir.",
+      "options": [
+        {"text": "Something from a local market", "labels": ["shopping"]},
+        {"text": "A photo from a viewpoint", "labels": ["nature"]}
+      ]
+    },
+    {
+      "text": "A free day.",
+      "options": [
+        {"text": "Lie on the sand", "labels": ["beaches", "relaxation"]},
+        {"text": "Join a local festival", "labels": ["festivals"]}
+      ]
+    }
+  ],
+  "budget_question": {
+    "text": "How does your wallet feel about this trip?",
+    "options": [
+      {"text": "It's on a strict diet", "budget": "affordable"},
+      {"text": "It's feeling generous", "budget": "any"}
+    ]
+  },
+  "personas": [
+    {"name": "Slow Explorer", "labels": ["relaxation", "beaches"]},
+    {"name": "Culture Hunter", "labels": ["museums", "history", "architecture", "art"]},
+    {"name": "Trail Seeker", "labels": ["hiking", "nature"]},
+    {"name": "City Buzz Seeker", "labels": ["nightlife", "food", "shopping", "festivals"]}
+  ]
+}
