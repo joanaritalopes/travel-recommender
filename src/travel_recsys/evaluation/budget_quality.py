@@ -1,4 +1,5 @@
 import pandas as pd
+
 from travel_recsys.features.f053budget import BUDGET_HYPOTHESES, budget_output_path
 
 BUDGET_CHECK_CITIES = ["Zurich", "Geneva", "Oslo", "Lisbon", "Mexico City", "Kraków", "Bangkok", "Hanoi"]

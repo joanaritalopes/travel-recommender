@@ -1,5 +1,6 @@
-import pandas as pd
 import csv
+
+import pandas as pd
 
 from travel_recsys.config import DATA_INTERIM, DATA_RAW
 

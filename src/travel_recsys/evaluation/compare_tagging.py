@@ -1,4 +1,5 @@
 import pandas as pd
+
 from travel_recsys.config import ARTIFACTS, REPORTS
 from travel_recsys.features.f050tags import ACTIVITY_LABELS, model_short_name, output_path
 
