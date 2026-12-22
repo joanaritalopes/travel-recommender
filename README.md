@@ -1,5 +1,7 @@
 # Travel Recommender
 
+[![CI](https://github.com/joanaritalopes/travel-recommender/actions/workflows/ci.yml/badge.svg)](https://github.com/joanaritalopes/travel-recommender/actions/workflows/ci.yml)
+
 A city recommender that suggests travel destinations based on what a person enjoys, using NLP on travel-guide text. Users answer a short quiz, get ten cities with a reason for each, and can refine the list by liking or disliking cities. Every city's profile is built from its Wikivoyage article, with no labelled training data.
 
 ## How it works
@@ -119,10 +121,12 @@ The tagging step is by far the slowest: about 7 hours with the large model on a 
 ## Tests
 
 ```bash
+pip install -r requirements-dev.txt
 python -m pytest
+ruff check .
 ```
 
-23 tests cover the scoring, the diversity cap, the explanations and the evaluation maths. Each one uses a small hand-made table, so they run in seconds without the data.
+23 tests cover the scoring, the diversity cap, the explanations and the evaluation maths. Each one uses a small hand-made table, so they run in seconds without the data. The tests and the ruff linter also run automatically on every push through GitHub Actions.
 
 ## Project structure
 
