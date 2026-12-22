@@ -7,8 +7,9 @@ from travel_recsys.config import ARTIFACTS, DATA_INTERIM
 from travel_recsys.features.f050tags import ACTIVITY_LABELS
 from travel_recsys.features.f052relative_tags import TOP_SHARE, relative_output_path
 from travel_recsys.features.f053budget import budget_output_path
-from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
+from travel_recsys.models.quiz import answers_to_weights, budget_from_answer, load_quiz, persona_for
 
+GENERALITY_WEIGHT = 0.0
 FEEDBACK_PRIOR = 6
 DISLIKE_WEIGHT = 0.5
 BUDGET_WEIGHT = 0.2
@@ -55,8 +56,13 @@ def city_positions(cities, titles) -> list[int]:
     return positions
 
 
-def activity_score(cities, activity_weights) -> pd.Series:
-    """Weighted average percentile over the user's activities, from 0 (worst match) to 1 (best)."""
+def general_level(cities) -> pd.Series:
+    """How all-round a city is: its average percentile over every activity label."""
+    return cities[[f"{label}_pct" for label in ACTIVITY_LABELS]].fillna(0.0).mean(axis=1)
+
+
+def activity_score(cities, activity_weights, generality_weight=GENERALITY_WEIGHT) -> pd.Series:
+    """Weighted average percentile over the user's activities, minus a share of how all-round the city is."""
     if not activity_weights:
         return pd.Series(0.0, index=cities.index)
     unknown = set(activity_weights) - set(ACTIVITY_LABELS)
@@ -69,7 +75,7 @@ def activity_score(cities, activity_weights) -> pd.Series:
         scores = percentiles @ weights / weights.sum()
     if not np.isfinite(scores).all():
         raise ValueError("activity scores contain non-finite values")
-    return pd.Series(scores, index=cities.index)
+    return pd.Series(scores, index=cities.index) - generality_weight * general_level(cities)
 
 
 def mean_similarity(vectors, positions) -> np.ndarray:
@@ -99,11 +105,11 @@ def match_scale(values, reference) -> pd.Series:
     return (values - values.mean()) / spread * reference.std() + reference.mean()
 
 
-def feedback_weight(activity_weights, n_judged) -> float:
+def feedback_weight(activity_weights, n_judged, prior=FEEDBACK_PRIOR) -> float:
     """Share of the score given to feedback: grows with the number of judged cities, all of it without a quiz."""
     if not activity_weights:
         return 1.0
-    return n_judged / (n_judged + FEEDBACK_PRIOR)
+    return n_judged / (n_judged + prior)
 
 
 def budget_adjustment(cities, budget) -> pd.Series:
@@ -145,17 +151,20 @@ def explain(row, activity_weights, liked, budget) -> str:
     return ", ".join(reasons)
 
 
-def recommend(cities, vectors, activity_weights=None, liked=(), disliked=(), budget="any", k=TOP_K) -> pd.DataFrame:
+def recommend(
+    cities, vectors, activity_weights=None, liked=(), disliked=(), budget="any", k=TOP_K,
+    generality_weight=GENERALITY_WEIGHT, feedback_prior=FEEDBACK_PRIOR,
+) -> pd.DataFrame:
     """Top k cities for a user, with scores and reasons; vectors decide what 'similar' means."""
     activity_weights = activity_weights or {}
     liked, disliked = list(liked), list(disliked)
     if not activity_weights and not (liked or disliked):
         raise ValueError("give activity weights, liked cities or disliked cities")
 
-    similarity_weight = feedback_weight(activity_weights, len(liked) + len(disliked))
+    similarity_weight = feedback_weight(activity_weights, len(liked) + len(disliked), feedback_prior)
 
     scored = cities.copy()
-    scored["activity"] = activity_score(cities, activity_weights)
+    scored["activity"] = activity_score(cities, activity_weights, generality_weight)
     raw_similarity = similarity_score(cities, vectors, liked, disliked)
     scored["similarity_pct"] = raw_similarity.rank(pct=True)
     scored["similarity"] = match_scale(raw_similarity, scored["activity"])
