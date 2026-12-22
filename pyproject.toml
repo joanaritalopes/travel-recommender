@@ -22,4 +22,6 @@ target-version = "py310"
 select = ["E", "F", "I"]
 
 [tool.ruff.lint.per-file-ignores]
-"src/travel_recsys/evaluation/figures.py" = ["E402"]
+"src/travel_recsys/evaluation/figures.py" = ["E402", "E501"]
+"src/travel_recsys/data/d02wikivoyage.py" = ["E501"]
+"src/travel_recsys/features/f050tags.py" = ["E501"]
