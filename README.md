@@ -21,6 +21,7 @@ flowchart TD
     S --> H
     H --> I["Persona evaluation<br/>personas.py"]
     H --> T["Tuning<br/>tuning.py"]
+    H --> U["Baselines and hand labels<br/>baseline.py, gold_eval.py"]
     J["Booking.com trips"] --> K["Collaborative filtering"]
     K --> I
 
@@ -36,7 +37,7 @@ flowchart TD
 6. **Estimate budget.** The same model reads price mentions. It recognises cheap cities well but can't rank expensive ones, since guides describe prices relative to their region, so budget is only used as a small tie-breaker.
 7. **Turn a quiz into preferences.** Six "this or that" questions and a budget question produce a weight for every activity.
 8. **Recommend.** Each city is scored by how well it matches the user's activities, how similar it is to cities they liked, and the budget. A correction stops all-round cities from winning every list, and a cap of two cities per country keeps the list varied.
-9. **Evaluate and tune.** Without real users, the evaluation uses test personas and every possible quiz answer to check that the recommender behaves as designed. The main constants were chosen with sweeps and decision rules fixed in advance.
+9. **Evaluate and tune.** The recommender is checked with test personas and every possible quiz answer, compared with two simple baselines, and scored against a hand-labelled set of 36 cities. The main constants were chosen with sweeps and decision rules fixed in advance.
 
 ## Example
 
@@ -64,13 +65,15 @@ João Pessoa           BR                      architecture, history, nature, af
 
 ## Key results
 
+- **Against simple baselines:** recommending the largest cities gives everyone the same list, and its matches are no better than random cities. Ranking cities by how many of the user's tags they have is a strong baseline, but on hand-labelled cities, the recommender's own picks fit users better (0.59 vs 0.50), on a small sample of about 16 cities each.
+- **Tag accuracy:** against hand labels, tags are right 68% of the time, against 53% by guessing. They work well for concrete features (beaches, hiking, nature, festivals) and are close to random for food, shopping, history and relaxation, which every Wikivoyage guide covers by template.
 - **Coverage:** across all quiz answers, the recommender can suggest 236 different cities, twice as many as before the all-rounder correction, for a 3% loss in relevance. The most common city now appears in 42% of lists instead of 78%.
 - **Feedback:** one like keeps 83% of the list and changes the rest, so a single click refines the list without replacing it.
-- **Similarity:** text embeddings capture something the quiz can't, but they group cities by language. Liking Santa Cruz de Tenerife, in Spain, returned only Latin American cities. Similarity based on activity tags was tested as an alternative and mostly repeated the quiz.
-- **Tagging:** the zero-shot model and the embedding baseline almost never agree on the top 20 cities for a label. Reviewing the disagreements showed the zero-shot model was the more reliable one.
+- **Similarity:** text embeddings capture something the quiz can't, but they group cities by language. Liking Santa Cruz de Tenerife, in Spain, returned only Latin American cities.
 
 ## Limitations
 
+- Four of the twelve activity labels (food, shopping, history, relaxation) barely rank cities better than chance.
 - Budget estimates have no global scale: Sydney scores as cheaper than most cities.
 - One enthusiastic paragraph can max out a tag: Kolding, in flat Denmark, ranks first for hiking.
 - Wikivoyage moves the content of its biggest cities to district pages, so Rome ranks low for history.
@@ -118,14 +121,15 @@ src/travel_recsys/
 ├── data/         collecting and cleaning data
 ├── features/     embeddings and tags
 ├── models/       quiz, content-based and collaborative recommenders
-└── evaluation/   metrics, test personas and tuning
+└── evaluation/   metrics, test personas, tuning, baselines and hand labels
+data/gold/        hand-labelled cities
 docs/             design decisions and evaluation
 scripts/          checks for individual steps
 ```
 
 ## Next steps
 
-- A simple baseline recommender and a hand-labelled set of cities to measure tag accuracy
+- Better tags for the labels every guide covers by template, measured against the hand labels
 - A web version of the quiz
 - Phase 2: collaborative filtering on real multi-destination trips from Booking.com, to measure accuracy against what travellers actually chose
 
