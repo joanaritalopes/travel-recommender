@@ -71,6 +71,8 @@ João Pessoa           BR                      architecture, history, nature, af
 - **Feedback:** one like keeps 83% of the list and changes the rest, so a single click refines the list without replacing it.
 - **Similarity:** text embeddings capture something the quiz can't, but they group cities by language. Liking Santa Cruz de Tenerife, in Spain, returned only Latin American cities.
 
+![AUC of each activity label against hand labels](docs/figures/tag_auc.png)
+
 ## Limitations
 
 - Four of the twelve activity labels (food, shopping, history, relaxation) barely rank cities better than chance.
@@ -114,6 +116,14 @@ python -m travel_recsys.models.content_based
 
 The tagging step is by far the slowest: about 7 hours with the large model on a MacBook. It saves progress in blocks, so an interrupted run resumes where it stopped. `caffeinate -i` keeps the Mac awake while it runs. The evaluation scripts are listed in the [design document](docs/design.md#reproducing-the-evaluation).
 
+## Tests
+
+```bash
+python -m pytest
+```
+
+23 tests cover the scoring, the diversity cap, the explanations and the evaluation maths. Each one uses a small hand-made table, so they run in seconds without the data.
+
 ## Project structure
 
 ```
@@ -121,10 +131,11 @@ src/travel_recsys/
 ├── data/         collecting and cleaning data
 ├── features/     embeddings and tags
 ├── models/       quiz, content-based and collaborative recommenders
-└── evaluation/   metrics, test personas, tuning, baselines and hand labels
+└── evaluation/   metrics, test personas, tuning, baselines, hand labels and figures
 data/gold/        hand-labelled cities
-docs/             design decisions and evaluation
+docs/             design decisions, evaluation and figures
 scripts/          checks for individual steps
+tests/            unit tests
 ```
 
 ## Next steps

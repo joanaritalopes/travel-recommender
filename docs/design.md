@@ -23,6 +23,7 @@ This document explains the decisions behind each step of the [travel recommender
 | 10 | `evaluation/baseline.py` | recommender, `selected_cities.csv` | `reports/baseline_comparison.csv` |
 | 11 | `evaluation/gold_sample.py` | recommender, baselines | `data/gold/gold_labels.csv`, `data/gold/gold_groups.csv` |
 | 12 | `evaluation/gold_eval.py` | `gold_labels.csv`, relative tags, recommender | `reports/gold_tag_accuracy.csv`, `reports/gold_method_comparison.csv` |
+| 13 | `evaluation/figures.py` | `tuning_generality.csv`, `gold_tag_accuracy.csv`, embeddings | `docs/figures/*.png` |
 
 Scripts are numbered in the order they run, and the letter shows what kind of step it is: `d` for data, `f` for features. Each step reads the previous step's output, so after changing one step, rerun it and every step after it. Everything after tagging is deterministic, so the same inputs always give the same recommendations.
 
@@ -93,6 +94,10 @@ Two ways of measuring similarity between cities were compared on the same users:
 
 Before tuning, the two behaved very differently. After liking Cali, text similarity filled 8 of the 10 recommendations with Latin American cities and the other 2 with Spanish ones, and rescaling the scores did not change this, so the effect comes from the embeddings themselves. The clearest case is Santa Cruz de Tenerife: a Spanish city off the coast of Africa, whose 10 most similar recommendations were all in Latin America, including Santa Cruz in Bolivia. Guides to cities that share a language share vocabulary (plazas, colonial churches, local dishes, place names), and the embedding picks that up more than geography or activities. Liking Da Nang showed the same pull towards East and Southeast Asia, but also the strength of text similarity: the top pick was Huế, the historic city 100 km away, a strong suggestion for a culture-leaning traveller.
 
+The map below shows the same effect for every city at once. All 193 Latin American cities form a single cluster, and the 39 Spanish and Portuguese cities sit at its edges rather than among the other European cities. In a t-SNE map, distances between groups are not meaningful, but neighbourhoods are: the nearest neighbours of Spanish and Portuguese cities are Latin American.
+
+![t-SNE map of city embeddings](figures/embedding_map.png)
+
 Tag similarity, by contrast, mostly repeated the quiz. After liking Da Nang, the strongest beach city in the data, no beach cities appeared. Since tag profiles come from the same percentiles as the activity score, they add little information the quiz doesn't already have. Text similarity is therefore used in the recommender, as the only source that adds information beyond the quiz, with its language-based pull documented as a known behaviour.
 
 ## Evaluation
@@ -123,6 +128,8 @@ The generality weight and the feedback prior were chosen with sweeps, each with 
 | **0.5** | **236** | **Sheki, 42%** | **−3.2% / −3.5%** | **343k / 227k** |
 | 0.75 | 315 | Sheki, 28% | −9.3% / −7.9% | 253k / 198k |
 | 1 | 347 | Koh Kong, 27% | −20.3% / −12.6% | 226k / 135k |
+
+![Coverage against relevance for each generality weight](figures/tuning_tradeoff.png)
 
 A weight of 0.5 doubles the number of cities the quiz can recommend for a 3% loss in relevance. At 1, a small Cambodian town becomes the most common recommendation: cities that are average at everything start winning on small differences. Coverage figures for the personas are left out, since with four lists they barely change. Sheki stays the most common city at 0.5, but for a good reason: it's strong on exactly the mix quiz users most often choose (history, architecture, hiking and nature), while being weak on beaches and nightlife, so the penalty affects it less than true all-rounders.
 
@@ -173,6 +180,8 @@ The cities come from two groups. 16 are famous cities that can be judged with co
 | Shopping | 0.56 | 0.56 | 0.25 | 0.44 |
 | **All** | **0.53** | **0.68** | **0.51** | **0.65** |
 
+![AUC of each activity label against hand labels](figures/tag_auc.png)
+
 The labels split into clear groups. Concrete, physical features (beaches, hiking, nature, festivals) are ranked well, since a guide only describes a beach or a named festival when the city has one. Food, shopping, history and relaxation are ranked about as well as chance. These are the topics the Wikivoyage template guarantees text for: every guide has an Eat section, a Buy section and usually a History subsection, so every city has a strong paragraph about them and the strongest-chunk score cannot tell a food capital from an average town. This is the same cause as the 86% food tags with a fixed threshold: relative tags fixed how many cities get the label, but not the order within it. Hiking still ranks well overall despite Kolding at the top: one visible error doesn't make the ranking wrong. With 36 cities per label, single AUC values can be off by about 0.1, so the groups are more reliable than the order within them.
 
 **Methods.** For every quiz answer, each city recommended by only one of the two methods is scored by the weighted share of the user's activities that the hand labels say it offers. As a reference, the same score is computed for every gold city and every user.
@@ -191,10 +200,20 @@ Where the methods disagree, the recommender's picks fit users better than the ba
 - **Large cities with district articles.** Wikivoyage splits its biggest cities into district pages, leaving the main article mostly about logistics. Rome, for example, ranks in the bottom half of cities for history. Fetching district pages would fix this.
 - **Budget has no global scale.** Sydney (0.13) and Denver (0.09) score as cheaper than most cities, while Kyoto scores 0.99, because guides describe prices relative to their own region. The small budget weight limits the damage, but these cities are still labelled affordable.
 - **One strong paragraph is enough for a tag.** Each label takes the strongest chunk, which helps multi-faceted cities but also means a single enthusiastic paragraph can max out a score. Kolding in Denmark ranks first of all cities for both hiking and nature, and Moss in Norway ranks among the top cities for beaches.
-- **Text similarity follows language.** Liking a city mostly pulls in cities that share its language and culture, as the Tenerife example shows. The small feedback weight keeps this effect modest after one like, but it grows with more feedback.
+- **Text similarity follows language.** Liking a city mostly pulls in cities that share its language and culture, as the Tenerife example and the embedding map show. The small feedback weight keeps this effect modest after one like, but it grows with more feedback.
 - **Pure tastes favour smaller specialist towns.** The generality penalty helps mixed quiz users, but for single-focus users it promotes towns with short, focused guides: Humenné in Slovakia became the Culture Hunter's first recommendation. The shift appears as soon as the penalty is switched on, so a smaller weight would not avoid it, and real users come out of the quiz with mixed weights.
 - **The evaluation checks behaviour more than quality.** The hand labels measure whether tags and picks match what a city offers, but not whether the suggestions are trips people would actually choose. That can only be measured against real choices, which is the goal of the collaborative-filtering phase.
 - **The gold set is small and LLM-assisted.** 36 cities are enough to separate labels that work from labels that don't, but not to rank labels precisely. The labels were drafted with an LLM and reviewed by one person, so a second, independent annotator would make them stronger.
+
+## Tests
+
+Unit tests in `tests/` cover the parts of the code with a clear, checkable rule: the activity score and the generality correction, the feedback weight, the rescaling of similarities, the budget adjustment, the cap per country, the explanations, and the evaluation maths (AUC, relevance against hand labels, persona weights and continent shares). There are 23 tests, run with:
+
+```bash
+python -m pytest
+```
+
+Each test builds a table of a few made-up cities with exactly the numbers it needs, so the expected answer can be worked out by hand and the tests run in seconds without the real data. Edge cases that the code guards against, such as unknown labels, scores with no spread or a single class in the AUC, have a test each. Data collection, zero-shot tagging and plotting are not unit-tested: they depend on the network, take hours of compute, or produce images, and are checked instead with the validation scripts below and by inspecting their output.
 
 ## Validation checks
 
@@ -220,6 +239,7 @@ python -m travel_recsys.evaluation.personas
 python -m travel_recsys.evaluation.tuning
 python -m travel_recsys.evaluation.baseline
 python -m travel_recsys.evaluation.gold_eval
+python -m travel_recsys.evaluation.figures
 ```
 
 `gold_sample.py` drew the cities for the hand labels once. It refuses to run while `data/gold/gold_labels.csv` exists, so the labels can't be overwritten by accident.
