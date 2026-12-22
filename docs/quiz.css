@@ -1,0 +1,216 @@
+:root {
+  --background: #fbf3f1;
+  --surface: #ffffff;
+  --blush: #f2d4cf;
+  --blush-strong: #e8b4ac;
+  --cocoa: #5b3a2e;
+  --cocoa-soft: #8a6a5e;
+  --border: #ead8d3;
+  --radius: 18px;
+  --shadow: 0 6px 24px rgba(91, 58, 46, 0.08);
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--cocoa);
+  font-family: Inter, system-ui, sans-serif;
+  line-height: 1.5;
+}
+
+main {
+  flex: 1;
+  width: 100%;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 48px 20px;
+}
+
+h1, h2 {
+  font-family: Fraunces, Georgia, serif;
+  font-weight: 700;
+  line-height: 1.15;
+  margin: 0 0 12px;
+}
+
+h1 { font-size: clamp(2rem, 6vw, 3rem); }
+h2 { font-size: clamp(1.5rem, 4.5vw, 2rem); }
+
+p { margin: 0 0 16px; }
+
+.muted { color: var(--cocoa-soft); }
+
+.screen { animation: fade-in 0.3s ease; }
+
+@keyframes fade-in {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: none; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen { animation: none; }
+}
+
+.start { text-align: center; padding-top: 8vh; }
+.start .big-emoji { font-size: 4rem; margin-bottom: 8px; }
+
+button {
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+}
+
+.primary {
+  border: none;
+  border-radius: 999px;
+  padding: 14px 32px;
+  background: var(--cocoa);
+  color: var(--background);
+  font-weight: 600;
+  transition: transform 0.15s ease, background 0.15s ease;
+}
+
+.primary:hover { background: #432a21; transform: translateY(-1px); }
+
+.link-button {
+  border: none;
+  background: none;
+  padding: 0;
+  color: var(--cocoa-soft);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--blush);
+  margin: 0 0 32px;
+  overflow: hidden;
+}
+
+.progress span {
+  display: block;
+  height: 100%;
+  background: var(--cocoa);
+  transition: width 0.3s ease;
+}
+
+.step { font-size: 0.9rem; color: var(--cocoa-soft); margin-bottom: 4px; }
+
+.options {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin: 28px 0 24px;
+}
+
+@media (max-width: 520px) {
+  .options { grid-template-columns: 1fr; }
+}
+
+.option {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 28px 20px;
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-weight: 500;
+  text-align: center;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.option:hover, .option:focus-visible {
+  border-color: var(--blush-strong);
+  transform: translateY(-3px);
+  outline: none;
+}
+
+.option .emoji { font-size: 3rem; line-height: 1; }
+
+.persona {
+  text-align: center;
+  padding: 32px 24px;
+  margin-bottom: 32px;
+  border-radius: var(--radius);
+  background: var(--blush);
+}
+
+.persona .big-emoji { font-size: 3.5rem; }
+.persona p { margin: 0 auto; max-width: 440px; }
+
+.cities {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 24px;
+  display: grid;
+  gap: 12px;
+  counter-reset: city;
+}
+
+.city {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 14px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  counter-increment: city;
+}
+
+.city::before {
+  content: counter(city);
+  grid-row: span 3;
+  align-self: start;
+  min-width: 2ch;
+  font-family: Fraunces, Georgia, serif;
+  font-size: 1.4rem;
+  color: var(--blush-strong);
+}
+
+.city h3 { margin: 0; font-size: 1.1rem; font-weight: 600; }
+.city .country { font-size: 0.9rem; color: var(--cocoa-soft); }
+
+.reasons { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 4px; }
+
+.reasons span {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--background);
+  border: 1px solid var(--border);
+  font-size: 0.8rem;
+}
+
+.city-actions { display: flex; flex-wrap: wrap; gap: 16px; font-size: 0.9rem; }
+.city-actions a { color: var(--cocoa-soft); text-underline-offset: 3px; }
+
+.list-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+footer {
+  padding: 24px 20px 32px;
+  text-align: center;
+  font-size: 0.85rem;
+  color: var(--cocoa-soft);
+}
+
+footer a { color: inherit; }
+
+.loading { text-align: center; color: var(--cocoa-soft); }
+
+[tabindex="-1"]:focus { outline: none; }

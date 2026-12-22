@@ -24,11 +24,6 @@ flowchart TD
     H --> I["Persona evaluation<br/>personas.py"]
     H --> T["Tuning<br/>tuning.py"]
     H --> U["Baselines and hand labels<br/>baseline.py, gold_eval.py"]
-    J["Booking.com trips"] --> K["Collaborative filtering"]
-    K --> I
-
-    classDef planned stroke-dasharray: 5 5
-    class J,K planned
 ```
 
 1. **Collect cities and guides.** Candidate cities come from GeoNames, and their travel guides from Wikivoyage through the MediaWiki API. Matching by name alone produced errors (a Bulgarian town matched to the US state of Montana), so every match is verified by comparing coordinates, leaving 1,950 cities.
@@ -134,7 +129,7 @@ ruff check .
 src/travel_recsys/
 ├── data/         collecting and cleaning data
 ├── features/     embeddings and tags
-├── models/       quiz, content-based and collaborative recommenders
+├── models/       quiz and content-based
 └── evaluation/   metrics, test personas, tuning, baselines, hand labels and figures
 data/gold/        hand-labelled cities
 docs/             design decisions, evaluation and figures
@@ -144,12 +139,10 @@ tests/            unit tests
 
 ## Next steps
 
-- Better tags for the labels every guide covers by template, measured against the hand labels
 - A web version of the quiz
-- Phase 2: collaborative filtering on real multi-destination trips from Booking.com, to measure accuracy against what travellers actually chose
+- Better tags for the labels every guide covers by template, measured against the hand labels
 
 ## Data sources and licenses
 
 - City and country data from [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
 - Destination text from [Wikivoyage](https://en.wikivoyage.org/), licensed under CC BY-SA.
-- Trip sequences (phase 2) from the [Booking.com Multi-Destination Trips dataset](https://huggingface.co/datasets/Booking-com/multi-destination-trip-dataset).

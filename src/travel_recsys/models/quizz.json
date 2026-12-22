@@ -3,57 +3,77 @@
     {
       "text": "Your alarm goes off at 6am.",
       "options": [
-        {"text": "Sunrise hike", "labels": ["hiking", "nature"]},
-        {"text": "Snooze, brunch at noon", "labels": ["relaxation", "food"]}
+        {"text": "Sunrise hike", "emoji": "🥾", "labels": ["hiking", "nature"]},
+        {"text": "Snooze, brunch at noon", "emoji": "🥐", "labels": ["relaxation", "food"]}
       ]
     },
     {
       "text": "It's 11pm on your trip.",
       "options": [
-        {"text": "Rooftop bar", "labels": ["nightlife"]},
-        {"text": "Early night, big day of sightseeing tomorrow", "labels": ["history", "architecture"]}
+        {"text": "Rooftop bar", "emoji": "🍸", "labels": ["nightlife"]},
+        {"text": "Early night, big day of sightseeing tomorrow", "emoji": "🌙", "labels": ["history", "architecture"]}
       ]
     },
     {
       "text": "A rainy afternoon.",
       "options": [
-        {"text": "Museum hopping", "labels": ["museums", "art"]},
-        {"text": "Spa, or a café with a book", "labels": ["relaxation"]}
+        {"text": "Museum hopping", "emoji": "🖼️", "labels": ["museums", "art"]},
+        {"text": "Spa, or a café with a book", "emoji": "☕", "labels": ["relaxation"]}
       ]
     },
     {
       "text": "You get lost in the city.",
       "options": [
-        {"text": "Wander the old streets and churches", "labels": ["history", "architecture"]},
-        {"text": "Follow the smell of street food", "labels": ["food"]}
+        {"text": "Wander the old streets and churches", "emoji": "⛪", "labels": ["history", "architecture"]},
+        {"text": "Follow the smell of street food", "emoji": "🍜", "labels": ["food"]}
       ]
     },
     {
       "text": "Pick a souvenir.",
       "options": [
-        {"text": "Something from a local market", "labels": ["shopping"]},
-        {"text": "A photo from a viewpoint", "labels": ["nature"]}
+        {"text": "Something from a local market", "emoji": "🧺", "labels": ["shopping"]},
+        {"text": "A photo from a viewpoint", "emoji": "📸", "labels": ["nature"]}
       ]
     },
     {
       "text": "A free day.",
       "options": [
-        {"text": "Lie on the sand", "labels": ["beaches", "relaxation"]},
-        {"text": "Join a local festival", "labels": ["festivals"]}
+        {"text": "Lie on the sand", "emoji": "🏖️", "labels": ["beaches", "relaxation"]},
+        {"text": "Join a local festival", "emoji": "🎉", "labels": ["festivals"]}
       ]
     }
   ],
   "budget_question": {
     "text": "How does your wallet feel about this trip?",
     "options": [
-      {"text": "It's on a strict diet", "budget": "affordable"},
-      {"text": "It's feeling generous", "budget": "any"}
+      {"text": "It's on a strict diet", "emoji": "🥗", "budget": "affordable"},
+      {"text": "It's feeling generous", "emoji": "💸", "budget": "any"}
     ]
   },
   "personas": [
-    {"name": "Slow Explorer", "labels": ["relaxation", "beaches"]},
-    {"name": "Culture Hunter", "labels": ["museums", "history", "architecture", "art"]},
-    {"name": "Trail Seeker", "labels": ["hiking", "nature"]},
-    {"name": "City Buzz Seeker", "labels": ["nightlife", "food", "shopping", "festivals"]}
+    {
+      "name": "Slow Explorer",
+      "emoji": "🐢",
+      "description": "You travel to slow down: long lunches, warm water and nowhere to be.",
+      "labels": ["relaxation", "beaches"]
+    },
+    {
+      "name": "Culture Hunter",
+      "emoji": "🏛️",
+      "description": "You plan your days around museums, old towns and the stories behind them.",
+      "labels": ["museums", "history", "architecture", "art"]
+    },
+    {
+      "name": "Trail Seeker",
+      "emoji": "⛰️",
+      "description": "You're happiest with a trail under your feet and a view at the top.",
+      "labels": ["hiking", "nature"]
+    },
+    {
+      "name": "City Buzz Seeker",
+      "emoji": "🌃",
+      "description": "You want markets, late nights and a city that never really sleeps.",
+      "labels": ["nightlife", "food", "shopping", "festivals"]
+    }
   ]
 }
