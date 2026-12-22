@@ -215,7 +215,7 @@ python -m pytest
 
 Each test builds a table of a few made-up cities with exactly the numbers it needs, so the expected answer can be worked out by hand and the tests run in seconds without the real data. Edge cases that the code guards against, such as unknown labels, scores with no spread or a single class in the AUC, have a test each. Data collection, zero-shot tagging and plotting are not unit-tested: they depend on the network, take hours of compute, or produce images, and are checked instead with the validation scripts below and by inspecting their output.
 
-On every push, a GitHub Actions workflow (`.github/workflows/ci.yml`) installs the pinned dependencies on a clean Linux machine, checks the code with the ruff linter and runs the tests. Running on a fresh machine catches what local runs can miss, such as a file that was never committed or a package missing from `requirements.txt`. Three files have a documented exception for long lines in `pyproject.toml`, to be shortened later.
+On every push, a GitHub Actions workflow (`.github/workflows/ci.yml`) installs the pinned dependencies on a clean Linux machine, checks the code with the ruff linter and runs the tests. Running on a fresh machine catches what local runs can miss, such as a file that was never committed or a package missing from `requirements.txt`.
 
 ## Validation checks
 

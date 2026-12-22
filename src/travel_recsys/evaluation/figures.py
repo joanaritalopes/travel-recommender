@@ -24,6 +24,11 @@ LATIN_AMERICA = {
     "CO", "VE", "EC", "PE", "BO", "CL", "AR", "UY", "PY", "BR",
 }
 IBERIA = {"ES", "PT"}
+REGION_STYLES = [
+    ("Rest of the world", OTHER, 10),
+    ("Latin America", BLUE, 16),
+    ("Spain and Portugal", ORANGE, 22),
+]
 
 
 def style(ax):
@@ -112,7 +117,7 @@ def embedding_figure(cities, embeddings):
         default="Rest of the world",
     )
     fig, ax = plt.subplots(figsize=(7, 6))
-    for name, color, size in [("Rest of the world", OTHER, 10), ("Latin America", BLUE, 16), ("Spain and Portugal", ORANGE, 22)]:
+    for name, color, size in REGION_STYLES:
         mask = region == name
         ax.scatter(
             coords[mask, 0], coords[mask, 1], s=size, color=color,
