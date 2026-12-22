@@ -1,0 +1,37 @@
+title,group
+Rome,famous
+Florence,famous
+Vienna,famous
+Prague,famous
+Barcelona,famous
+Lisbon,famous
+Amsterdam,famous
+Edinburgh,famous
+Reykjavík,famous
+Istanbul,famous
+Marrakech,famous
+Cape Town,famous
+Kyoto,famous
+Bangkok,famous
+Sydney,famous
+Rio de Janeiro,famous
+Sheki,only_recommender
+Málaga,only_recommender
+Vancouver,only_recommender
+João Pessoa,only_recommender
+Skopje,only_recommender
+Morelia,only_recommender
+Cali,only_recommender
+Trondheim,only_recommender
+Bologna,only_recommender
+Hilversum,only_recommender
+Vientiane,only_tag_count
+Helsinki,only_tag_count
+Shenzhen,only_tag_count
+Indore,only_tag_count
+Dalian,only_tag_count
+Foshan,only_tag_count
+Chemnitz,only_tag_count
+Bamako,only_tag_count
+Lusaka,only_tag_count
+Querétaro,only_tag_count

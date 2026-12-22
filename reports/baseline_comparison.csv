@@ -1,0 +1,4 @@
+method,distinct_cities,most_common_city,most_common_share,mean_match,tag_share,median_population
+popularity,10,Shanghai,1.0,0.5338322916666667,0.3043520021645022,14695299.0
+tag_count,184,Dordrecht,0.21875,0.7793524026537698,0.7088002232142858,1274825.5
+recommender,193,Sheki,0.296875,0.8394694519976551,0.6346252705627705,342703.0
