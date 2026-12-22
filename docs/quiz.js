@@ -1,9 +1,14 @@
+import { answersToWeights, budgetFromAnswer, buildModel, personaFor, recommend } from "./recommender.js";
+
 const PAGE_SIZE = 10;
+const MAX_CITIES = 30;
 const app = document.getElementById("app");
 const countryNames = new Intl.DisplayNames(["en"], { type: "region" });
 
-let data;
+let model;
 let answers = [];
+let liked = [];
+let disliked = [];
 let shown = PAGE_SIZE;
 
 function escape(text) {
@@ -25,16 +30,16 @@ function countryName(code) {
   }
 }
 
-function displayTitle(title) {
-  return title.replace(/\s*\(.*\)$/, "");
+function cityName(position) {
+  return model.cities.title[position].replace(/\s*\(.*\)$/, "");
 }
 
-function guideUrl(title) {
-  return "https://en.wikivoyage.org/wiki/" + encodeURIComponent(title.replaceAll(" ", "_"));
+function guideUrl(position) {
+  return "https://en.wikivoyage.org/wiki/" + encodeURIComponent(model.cities.title[position].replaceAll(" ", "_"));
 }
 
 function allQuestions() {
-  return [...data.quiz.questions, data.quiz.budget_question];
+  return [...model.quiz.questions, model.quiz.budget_question];
 }
 
 function render(html) {
@@ -44,29 +49,30 @@ function render(html) {
     heading.setAttribute("tabindex", "-1");
     heading.focus({ preventScroll: true });
   }
-  window.scrollTo({ top: 0 });
 }
 
 function showStart() {
   answers = [];
+  liked = [];
+  disliked = [];
   shown = PAGE_SIZE;
   render(`
     <div class="start">
       <div class="big-emoji" aria-hidden="true">🧭</div>
       <h1>Where should you go next?</h1>
-      <p class="muted">Seven quick questions, then ten cities picked for you from ${data.cities.length.toLocaleString("en")} travel guides.</p>
+      <p class="muted">Seven quick questions, then ten cities picked for you from ${model.n.toLocaleString("en")} travel guides.</p>
       <button class="primary" data-action="begin">Start</button>
     </div>
   `);
+  window.scrollTo({ top: 0 });
 }
 
 function showQuestion() {
   const questions = allQuestions();
   const index = answers.length;
   const question = questions[index];
-  const percent = (index / questions.length) * 100;
   render(`
-    <div class="progress" aria-hidden="true"><span style="width: ${percent}%"></span></div>
+    <div class="progress" aria-hidden="true"><span style="width: ${(index / questions.length) * 100}%"></span></div>
     <p class="step">Question ${index + 1} of ${questions.length}</p>
     <h2>${escape(question.text)}</h2>
     <div class="options">
@@ -79,21 +85,29 @@ function showQuestion() {
     </div>
     ${index > 0 ? `<button class="link-button" data-action="back">Back</button>` : ""}
   `);
+  window.scrollTo({ top: 0 });
 }
 
-function cityItems(entries) {
-  return entries.map(([position, reason]) => {
-    const [title, country] = data.cities[position];
-    const reasons = reason ? reason.split(", ") : [];
+function reasonChips(city) {
+  const chips = city.labels.map((label) => `<span>${escape(label)}</span>`);
+  if (city.similar) chips.push(`<span class="similar">like the cities you liked</span>`);
+  if (city.affordable) chips.push(`<span>affordable</span>`);
+  return chips.join("");
+}
+
+function cityItems(cities) {
+  return cities.map((city) => {
+    const country = model.cities.country[city.position];
     return `
       <li class="city">
-        <h3>${escape(displayTitle(title))}</h3>
+        <h3>${escape(cityName(city.position))}</h3>
         <span class="country">${flag(country)} ${escape(countryName(country))}</span>
         <div>
-          <div class="reasons">${reasons.map((r) => `<span>${escape(r)}</span>`).join("")}</div>
+          <div class="reasons">${reasonChips(city)}</div>
           <div class="city-actions">
-            <button class="link-button" data-action="more" data-value="${position}">More like this</button>
-            <a href="${guideUrl(title)}" target="_blank" rel="noopener">Read the guide</a>
+            <button class="vote" data-action="like" data-value="${city.position}">👍 More like this</button>
+            <button class="vote" data-action="dislike" data-value="${city.position}">👎 Not for me</button>
+            <a href="${guideUrl(city.position)}" target="_blank" rel="noopener">Read the guide</a>
           </div>
         </div>
       </li>
@@ -101,71 +115,95 @@ function cityItems(entries) {
   }).join("");
 }
 
-function currentResult() {
-  return data.results[answers.join("")];
+function feedbackSummary() {
+  if (!liked.length && !disliked.length) return "";
+  const chip = (position, list) => `
+    <span class="chip">${list === "liked" ? "👍" : "👎"} ${escape(cityName(position))}
+      <button data-action="undo" data-list="${list}" data-value="${position}" aria-label="Remove ${escape(cityName(position))}">×</button>
+    </span>`;
+  return `
+    <div class="feedback">
+      ${liked.map((p) => chip(p, "liked")).join("")}
+      ${disliked.map((p) => chip(p, "disliked")).join("")}
+      <button class="link-button" data-action="clear">Clear</button>
+    </div>
+  `;
 }
 
-function showResults() {
-  const result = currentResult();
-  const persona = data.quiz.personas.find((p) => p.name === result.persona);
-  const visible = result.cities.slice(0, shown);
+function showResults({ scroll = true } = {}) {
+  const weights = answersToWeights(model.quiz, answers.slice(0, -1));
+  const persona = model.quiz.personas.find((p) => p.name === personaFor(model.quiz, weights));
+  const cities = recommend(model, {
+    weights,
+    liked,
+    disliked,
+    budget: budgetFromAnswer(model.quiz, answers.at(-1)),
+    k: shown,
+  });
   render(`
     <div class="persona">
       <div class="big-emoji" aria-hidden="true">${persona.emoji ?? ""}</div>
       <h2>You're a ${escape(persona.name)}</h2>
       <p>${escape(persona.description ?? "")}</p>
     </div>
-    <ol class="cities">${cityItems(visible)}</ol>
+    ${feedbackSummary()}
+    <ol class="cities">${cityItems(cities)}</ol>
     <div class="list-actions">
-      ${shown < result.cities.length
+      ${shown < MAX_CITIES
         ? `<button class="primary" data-action="next-page">Show me ${PAGE_SIZE} more</button>`
-        : `<span class="muted">That's all ${result.cities.length} of your best matches.</span>`}
+        : `<span class="muted">That's your top ${MAX_CITIES}.</span>`}
       <button class="link-button" data-action="restart">Take the quiz again</button>
     </div>
   `);
+  if (scroll) window.scrollTo({ top: 0 });
 }
 
-function showMoreLike(position) {
-  const result = currentResult();
-  const [title] = data.cities[position];
-  render(`
-    <p class="step">Because you liked</p>
-    <h2>${escape(displayTitle(title))}</h2>
-    <p class="muted">The same quiz answers, now also leaning towards cities with guides like this one.</p>
-    <ol class="cities">${cityItems(result.more[position])}</ol>
-    <div class="list-actions">
-      <button class="primary" data-action="results">Back to my list</button>
-      <button class="link-button" data-action="restart">Take the quiz again</button>
-    </div>
-  `);
+function vote(list, position) {
+  liked = liked.filter((p) => p !== position);
+  disliked = disliked.filter((p) => p !== position);
+  (list === "liked" ? liked : disliked).push(position);
+  showResults();
 }
 
 app.addEventListener("click", (event) => {
   const button = event.target.closest("[data-action]");
   if (!button) return;
-  const { action, value } = button.dataset;
+  const { action, value, list } = button.dataset;
+  const position = Number(value);
   if (action === "begin") showQuestion();
   if (action === "answer") {
-    answers.push(Number(value));
+    answers.push(position);
     answers.length < allQuestions().length ? showQuestion() : showResults();
   }
   if (action === "back") {
     answers.pop();
     showQuestion();
   }
-  if (action === "next-page") {
-    shown += PAGE_SIZE;
+  if (action === "like") vote("liked", position);
+  if (action === "dislike") vote("disliked", position);
+  if (action === "undo") {
+    if (list === "liked") liked = liked.filter((p) => p !== position);
+    else disliked = disliked.filter((p) => p !== position);
     showResults();
   }
-  if (action === "more") showMoreLike(value);
-  if (action === "results") showResults();
+  if (action === "clear") {
+    liked = [];
+    disliked = [];
+    showResults();
+  }
+  if (action === "next-page") {
+    shown += PAGE_SIZE;
+    showResults({ scroll: false });
+  }
   if (action === "restart") showStart();
 });
 
-fetch("data/recommendations.json")
-  .then((response) => response.json())
-  .then((json) => {
-    data = json;
+Promise.all([
+  fetch("data/cities.json").then((response) => response.json()),
+  fetch("data/embeddings.bin").then((response) => response.arrayBuffer()),
+])
+  .then(([json, buffer]) => {
+    model = buildModel(json, buffer);
     showStart();
   })
   .catch(() => {

@@ -214,3 +214,46 @@ footer a { color: inherit; }
 .loading { text-align: center; color: var(--cocoa-soft); }
 
 [tabindex="-1"]:focus { outline: none; }
+
+.feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 20px;
+  font-size: 0.9rem;
+}
+
+.feedback .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+}
+
+.feedback .chip button {
+  border: none;
+  background: none;
+  padding: 0 4px;
+  color: var(--cocoa-soft);
+  font-size: 1rem;
+  line-height: 1;
+}
+
+.reasons .similar { background: var(--blush); }
+
+.vote {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.vote:hover { background: var(--blush); border-color: var(--blush-strong); }
+
+.city-actions { align-items: center; }

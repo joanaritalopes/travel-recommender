@@ -1,64 +1,99 @@
 import json
-from itertools import product
+
+import numpy as np
 
 from travel_recsys.config import ROOT
-from travel_recsys.models.content_based import load_city_data, recommend
+from travel_recsys.features.f050tags import ACTIVITY_LABELS
+from travel_recsys.models import content_based as cb
 from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
 
-OUTPUT = ROOT / "docs" / "data" / "recommendations.json"
-FIRST_LIST_SIZE = 30
-MORE_LIKE_THIS_SIZE = 10
+DATA_DIR = ROOT / "docs" / "data"
+REFERENCE_PATH = ROOT / "tests" / "js" / "reference_cases.json"
+N_REFERENCE_CASES = 30
+REFERENCE_K = 30
+SEED = 42
 
 
-def encode(top, positions) -> list[list]:
-    """Each recommended city as [its number in the city list, its reason]."""
-    return [[positions[title], reason] for title, reason in zip(top["title"], top["reason"])]
-
-
-def all_answers(quiz) -> list[tuple]:
-    """Every combination of quiz answers, followed by every budget answer."""
-    choices = [range(len(question["options"])) for question in quiz["questions"]]
-    choices.append(range(len(quiz["budget_question"]["options"])))
-    return list(product(*choices))
-
-
-def export(cities, embeddings, quiz) -> dict:
-    """The quiz, the cities and the recommendations for every possible set of answers."""
-    positions = {title: i for i, title in enumerate(cities["title"])}
-    results = {}
-    for answers in all_answers(quiz):
-        weights = answers_to_weights(quiz, list(answers[:-1]))
-        budget = budget_from_answer(quiz, answers[-1])
-        top = recommend(cities, embeddings, activity_weights=weights, budget=budget, k=FIRST_LIST_SIZE)
-        more = {
-            str(positions[title]): encode(
-                recommend(
-                    cities, embeddings,
-                    activity_weights=weights, liked=[title], budget=budget, k=MORE_LIKE_THIS_SIZE,
-                ),
-                positions,
-            )
-            for title in top["title"]
-        }
-        results["".join(map(str, answers))] = {
-            "persona": persona_for(quiz, weights),
-            "cities": encode(top, positions),
-            "more": more,
-        }
+def settings() -> dict:
+    """The recommender's constants, so the browser uses exactly the same values."""
     return {
-        "quiz": quiz,
-        "cities": [[title, country] for title, country in zip(cities["title"], cities["country_code"])],
-        "results": results,
+        "generality_weight": cb.GENERALITY_WEIGHT,
+        "feedback_prior": cb.FEEDBACK_PRIOR,
+        "dislike_weight": cb.DISLIKE_WEIGHT,
+        "match_percentile": cb.MATCH_PERCENTILE,
+        "max_reasons": cb.MAX_REASONS,
+        "max_per_country": cb.MAX_PER_COUNTRY,
     }
 
 
-def main():
-    cities, embeddings = load_city_data()
-    data = export(cities, embeddings, load_quiz())
-    OUTPUT.parent.mkdir(parents=True, exist_ok=True)
-    with open(OUTPUT, "w", encoding="utf-8") as file:
+def city_table(cities) -> dict:
+    """Everything the browser needs per city, with the same missing-value handling as the recommender."""
+    percentiles = cities[[f"{label}_pct" for label in ACTIVITY_LABELS]].fillna(0.0)
+    return {
+        "title": cities["title"].tolist(),
+        "country": cities["country_code"].tolist(),
+        "percentiles": percentiles.to_numpy().tolist(),
+        "general": cb.general_level(cities).tolist(),
+        "budget_bonus": cb.budget_adjustment(cities, "affordable").tolist(),
+    }
+
+
+def reference_cases(cities, embeddings, quiz) -> list[dict]:
+    """Random quiz answers and feedback with the Python recommender's results, for checking the JavaScript."""
+    rng = np.random.default_rng(SEED)
+    positions = {title: i for i, title in enumerate(cities["title"])}
+    cases = []
+    for _ in range(N_REFERENCE_CASES):
+        answers = [int(rng.integers(len(question["options"]))) for question in quiz["questions"]]
+        budget_answer = int(rng.integers(len(quiz["budget_question"]["options"])))
+        weights = answers_to_weights(quiz, answers)
+        budget = budget_from_answer(quiz, budget_answer)
+
+        first = cb.recommend(cities, embeddings, activity_weights=weights, budget=budget, k=REFERENCE_K)
+        n_liked, n_disliked = int(rng.integers(0, 3)), int(rng.integers(0, 2))
+        picks = first["title"].to_numpy()[rng.choice(len(first), n_liked + n_disliked, replace=False)]
+        liked, disliked = list(picks[:n_liked]), list(picks[n_liked:])
+
+        result = cb.recommend(
+            cities, embeddings,
+            activity_weights=weights, liked=liked, disliked=disliked, budget=budget, k=REFERENCE_K,
+        )
+        cases.append({
+            "answers": answers,
+            "budget_answer": budget_answer,
+            "liked": [positions[title] for title in liked],
+            "disliked": [positions[title] for title in disliked],
+            "persona": persona_for(quiz, weights),
+            "expected": [
+                [positions[title], score, reason]
+                for title, score, reason in zip(result["title"], result["score"], result["reason"])
+            ],
+        })
+    return cases
+
+
+def write_json(path, data) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with open(path, "w", encoding="utf-8") as file:
         json.dump(data, file, ensure_ascii=False, separators=(",", ":"))
-    print(f"{len(data['results'])} result sets, {OUTPUT.stat().st_size / 1e6:.1f} MB, saved to {OUTPUT}")
+
+
+def main():
+    cities, embeddings = cb.load_city_data()
+    quiz = load_quiz()
+
+    write_json(DATA_DIR / "cities.json", {
+        "labels": ACTIVITY_LABELS,
+        "settings": settings(),
+        "quiz": quiz,
+        "cities": city_table(cities),
+        "embedding_dim": embeddings.shape[1],
+    })
+    np.ascontiguousarray(embeddings, dtype="<f4").tofile(DATA_DIR / "embeddings.bin")
+    write_json(REFERENCE_PATH, reference_cases(cities, embeddings, quiz))
+
+    for path in [DATA_DIR / "cities.json", DATA_DIR / "embeddings.bin", REFERENCE_PATH]:
+        print(f"{path.relative_to(ROOT)}: {path.stat().st_size / 1e6:.2f} MB")
 
 
 if __name__ == "__main__":

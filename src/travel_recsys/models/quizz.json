@@ -4,42 +4,54 @@
       "text": "Your alarm goes off at 6am.",
       "options": [
         {"text": "Sunrise hike", "emoji": "🥾", "labels": ["hiking", "nature"]},
-        {"text": "Snooze, brunch at noon", "emoji": "🥐", "labels": ["relaxation", "food"]}
+        {"text": "Beat the crowds at a famous landmark", "emoji": "🏛️", "labels": ["history", "architecture"]},
+        {"text": "Snooze, then a long brunch", "emoji": "🥐", "labels": ["relaxation", "food"]},
+        {"text": "An early swim or surf", "emoji": "🏄", "labels": ["beaches"]}
       ]
     },
     {
-      "text": "It's 11pm on your trip.",
+      "text": "Late morning, the city is waking up.",
       "options": [
-        {"text": "Rooftop bar", "emoji": "🍸", "labels": ["nightlife"]},
-        {"text": "Early night, big day of sightseeing tomorrow", "emoji": "🌙", "labels": ["history", "architecture"]}
+        {"text": "A museum before the queues", "emoji": "🖼️", "labels": ["museums", "art"]},
+        {"text": "Browse a local market", "emoji": "🧺", "labels": ["shopping", "food"]},
+        {"text": "A picnic in a big park", "emoji": "🌳", "labels": ["nature", "relaxation"]},
+        {"text": "A walking tour of the old town", "emoji": "🚶", "labels": ["history", "architecture"]}
       ]
     },
     {
       "text": "A rainy afternoon.",
       "options": [
-        {"text": "Museum hopping", "emoji": "🖼️", "labels": ["museums", "art"]},
-        {"text": "Spa, or a café with a book", "emoji": "☕", "labels": ["relaxation"]}
+        {"text": "Gallery hopping", "emoji": "🎨", "labels": ["art", "museums"]},
+        {"text": "A spa or thermal bath", "emoji": "♨️", "labels": ["relaxation"]},
+        {"text": "Covered markets and shops", "emoji": "🛍️", "labels": ["shopping"]},
+        {"text": "A cooking class or food tour", "emoji": "🍷", "labels": ["food"]}
       ]
     },
     {
-      "text": "You get lost in the city.",
+      "text": "Golden hour.",
       "options": [
-        {"text": "Wander the old streets and churches", "emoji": "⛪", "labels": ["history", "architecture"]},
-        {"text": "Follow the smell of street food", "emoji": "🍜", "labels": ["food"]}
+        {"text": "Sunset from a viewpoint", "emoji": "🌅", "labels": ["nature", "hiking"]},
+        {"text": "Drinks on the beach", "emoji": "🏖️", "labels": ["beaches", "nightlife"]},
+        {"text": "Old churches and squares", "emoji": "⛪", "labels": ["architecture", "history"]},
+        {"text": "Follow the music to a street festival", "emoji": "🎶", "labels": ["festivals"]}
       ]
     },
     {
-      "text": "Pick a souvenir.",
+      "text": "It's 11pm.",
       "options": [
-        {"text": "Something from a local market", "emoji": "🧺", "labels": ["shopping"]},
-        {"text": "A photo from a viewpoint", "emoji": "📸", "labels": ["nature"]}
+        {"text": "A rooftop bar", "emoji": "🍸", "labels": ["nightlife"]},
+        {"text": "Dancing until late", "emoji": "💃", "labels": ["nightlife", "festivals"]},
+        {"text": "Night market snacks", "emoji": "🍜", "labels": ["food", "shopping"]},
+        {"text": "A show or a late museum night", "emoji": "🎭", "labels": ["art", "museums"]}
       ]
     },
     {
-      "text": "A free day.",
+      "text": "Your last free day.",
       "options": [
-        {"text": "Lie on the sand", "emoji": "🏖️", "labels": ["beaches", "relaxation"]},
-        {"text": "Join a local festival", "emoji": "🎉", "labels": ["festivals"]}
+        {"text": "Lie on the sand", "emoji": "🏝️", "labels": ["beaches", "relaxation"]},
+        {"text": "Join a local festival", "emoji": "🎉", "labels": ["festivals", "nightlife"]},
+        {"text": "A day hike out of the city", "emoji": "⛰️", "labels": ["hiking", "nature"]},
+        {"text": "A castle or ruins nearby", "emoji": "🏰", "labels": ["history", "architecture"]}
       ]
     }
   ],
