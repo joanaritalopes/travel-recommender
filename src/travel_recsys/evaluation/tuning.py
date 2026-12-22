@@ -4,7 +4,7 @@ from itertools import product
 import numpy as np
 import pandas as pd
 
-from travel_recsys.config import REPORTS
+from travel_recsys.config import DATA_INTERIM, REPORTS
 from travel_recsys.evaluation.personas import (
     CONTRAST_LABELS,
     PERSONAS,
@@ -27,27 +27,37 @@ def all_quiz_weights(quiz) -> list[dict[str, float]]:
     return [answers_to_weights(quiz, list(answers)) for answers in combinations]
 
 
-def coverage_row(cities, embeddings, quiz_weights, generality_weight) -> dict:
-    """Coverage and relevance of the first lists across every quiz answer and budget."""
+def load_population(cities) -> pd.Series:
+    """GeoNames population of every city, indexed by title."""
+    population = pd.read_csv(DATA_INTERIM / "selected_cities.csv", usecols=["geonameid", "population"])
+    merged = cities[["geonameid"]].merge(population, on="geonameid", how="left")
+    return pd.Series(merged["population"].to_numpy(), index=cities["title"])
+
+
+def coverage_row(cities, embeddings, population, group, weight_sets, budgets, generality_weight) -> dict:
+    """Coverage, relevance and typical city size of the first lists for one group of users."""
     counts = Counter()
-    matches = []
-    for weights in quiz_weights:
+    matches, populations = [], []
+    for weights in weight_sets:
         match = activity_score(cities, weights, generality_weight=0.0)
-        for budget in BUDGETS:
+        for budget in budgets:
             top = recommend(
                 cities, embeddings,
                 activity_weights=weights, budget=budget, generality_weight=generality_weight,
             )
             counts.update(top["title"])
             matches.append(match[cities["title"].isin(top["title"])].mean())
+            populations.extend(population.loc[top["title"]].tolist())
 
     leader, leader_count = counts.most_common(1)[0]
     return {
+        "group": group,
         "generality_weight": generality_weight,
         "distinct_cities": len(counts),
         "most_common_city": leader,
-        "most_common_share": leader_count / (len(quiz_weights) * len(BUDGETS)),
+        "most_common_share": leader_count / (len(weight_sets) * len(budgets)),
         "mean_match": np.mean(matches),
+        "median_population": np.median(populations),
     }
 
 
@@ -80,12 +90,21 @@ def feedback_row(cities, embeddings, continents, feedback_prior) -> dict:
 
 def main():
     cities, embeddings = load_city_data()
-    quiz_weights = all_quiz_weights(load_quiz())
+    population = load_population(cities)
     continents = load_continents()
+    groups = {
+        "quiz": (all_quiz_weights(load_quiz()), BUDGETS),
+        "personas": ([persona_weights(labels) for labels in PERSONAS.values()], ["any"]),
+    }
 
-    generality = pd.DataFrame(
-        [coverage_row(cities, embeddings, quiz_weights, weight) for weight in GENERALITY_WEIGHTS]
-    )
+    generality = pd.DataFrame([
+        coverage_row(cities, embeddings, population, group, weight_sets, budgets, weight)
+        for group, (weight_sets, budgets) in groups.items()
+        for weight in GENERALITY_WEIGHTS
+    ])
+    reference = generality.groupby("group")["mean_match"].transform("first")
+    generality["match_change"] = generality["mean_match"] / reference - 1
+
     feedback = pd.DataFrame(
         [feedback_row(cities, embeddings, continents, prior) for prior in FEEDBACK_PRIORS]
     )
@@ -94,6 +113,7 @@ def main():
     generality.to_csv(REPORTS / "tuning_generality.csv", index=False)
     feedback.to_csv(REPORTS / "tuning_feedback.csv", index=False)
 
+    print(f"median population of all cities: {population.median():,.0f}\n")
     print(generality.round(3).to_string(index=False))
     print()
     print(feedback.round(3).to_string(index=False))

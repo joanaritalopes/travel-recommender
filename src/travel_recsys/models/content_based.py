@@ -9,8 +9,8 @@ from travel_recsys.features.f052relative_tags import TOP_SHARE, relative_output_
 from travel_recsys.features.f053budget import budget_output_path
 from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
 
-GENERALITY_WEIGHT = 0.0
-FEEDBACK_PRIOR = 6
+GENERALITY_WEIGHT = 0.5
+FEEDBACK_PRIOR = 12
 DISLIKE_WEIGHT = 0.5
 BUDGET_WEIGHT = 0.2
 BUDGET_COLUMN = "prices_confident_mean"
