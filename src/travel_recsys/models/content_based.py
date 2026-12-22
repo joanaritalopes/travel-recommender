@@ -7,7 +7,7 @@ from travel_recsys.config import ARTIFACTS, DATA_INTERIM
 from travel_recsys.features.f050tags import ACTIVITY_LABELS
 from travel_recsys.features.f052relative_tags import TOP_SHARE, relative_output_path
 from travel_recsys.features.f053budget import budget_output_path
-from travel_recsys.models.quiz import answers_to_weights, budget_from_answer, load_quiz, persona_for
+from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
 
 GENERALITY_WEIGHT = 0.0
 FEEDBACK_PRIOR = 6
