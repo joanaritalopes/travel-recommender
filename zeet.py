@@ -1,8 +1,7 @@
-s = "([{}])"
 
-closeToOpen = { ")" : "(", "]" : "[", "}" : "{" }
-stack = []
 
-for close in s:
-    if close in closeToOpen:
-        print(close, closeToOpen[close])
+target = 10
+position = sorted([4,1,0,7])
+speed = sorted([2,2,1,1])
+print(position)
+print(speed)

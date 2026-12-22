@@ -6,21 +6,25 @@ A city recommender that suggests travel destinations based on what a person enjo
 
 ```mermaid
 flowchart TD
-    A["GeoNames cities<br/>cities.py"] --> B["Wikivoyage pages<br/>wikivoyage.py"]
-    B --> C["Clean text<br/>clean_text.py"]
-    C --> D["City embeddings<br/>embeddings.py"]
-    C --> E["Zero-shot tags<br/>tags.py"]
-    D --> F["Embedding-similarity tags<br/>tags_embedding.py"]
-    E --> G["Tagging comparison"]
+    A["GeoNames cities<br/>d01cities.py"] --> B["Wikivoyage pages<br/>d02wikivoyage.py"]
+    B --> C["Clean text<br/>d03clean_text.py"]
+    C --> D["City embeddings<br/>f04embeddings.py"]
+    C --> E["Zero-shot tags<br/>f050tags.py"]
+    D --> F["Embedding-similarity tags<br/>f051tags_embedding.py"]
+    E --> G["Tagging comparison<br/>compare_tagging.py"]
     F --> G
-    D --> H["Content-based recommender"]
-    E --> H
-    H --> I["Evaluation"]
+    E --> R["Relative tags<br/>f052relative_tags.py"]
+    C --> S["Budget scores<br/>f053budget.py"]
+    Q["Quiz<br/>quiz.json"] --> H["Content-based recommender<br/>content_based.py"]
+    D --> H
+    R --> H
+    S --> H
+    H --> I["Persona evaluation<br/>personas.py"]
     J["Booking.com trips"] --> K["Collaborative filtering"]
     K --> I
 
     classDef planned stroke-dasharray: 5 5
-    class G,H,I,J,K planned
+    class J,K planned
 ```
 
 | Step | Script | Input | Output |
@@ -36,9 +40,10 @@ flowchart TD
 | 5e | `features/f053budget.py` | `city_texts.jsonl` | `artifacts/city_budget_<model>.csv`, `artifacts/budget_chunks_<hypothesis>_<model>.csv` |
 | 5f | `evaluation/budget_quality.py` | `city_budget_<model>.csv` | printed checks |
 | 6 | `evaluation/compare_tagging.py` | `city_tags_<model>.csv`, `city_tags_embedding.csv` | `reports/tagging_comparison_<model>.csv` |
-| 7 | Content-based recommender | embeddings and tags |
-| 8 | Evaluation | recommender output |
-| 9 | Collaborative filtering | Booking.com trips |
+| 7 | `models/content_based.py` | embeddings, relative tags, budget scores, `models/quiz.json` | printed recommendations |
+| 8 | `evaluation/personas.py` | recommender, `data/raw/countryInfo.txt` | `reports/persona_evaluation.csv` |
+
+Scripts are numbered in the order they run, and the letter shows what kind of step it is: `d` for data, `f` for features.
 
 ### Checks
 
@@ -49,6 +54,7 @@ Small scripts used to validate each step before running it on all cities:
 | `scripts/check_tags.py` | Zero-shot activity and budget scores for a few well-known cities |
 | `scripts/check_label_correlation.py` | Rank correlation between activity labels on a random sample of 100 cities |
 | `scripts/check_tags_embedding.py` | Top cities per label for the embedding-similarity baseline |
+| `scripts/check_quiz_coverage.py` | How many distinct cities the quiz can recommend across all answer combinations |
 
 ## Design decisions
 
@@ -69,7 +75,7 @@ The Sleep section is kept as a separate column, used only to estimate how afford
 City profiles are embedded with `all-MiniLM-L6-v2`, a compact sentence-transformer that runs on a laptop. The model reads at most 256 tokens, while the median city text is about 1,500 words, so embedding the full text directly would only capture its opening. Each section is split into 150-word chunks, every chunk is embedded, chunks are averaged into section vectors, and section vectors are averaged into one city vector. Averaging per section first gives every section an equal say: otherwise long sections, such as Eat pages listing dozens of restaurants, would dominate a city's profile. City vectors are normalized to unit length, so cosine similarity reduces to a dot product.
 
 ### Activity and budget tags with zero-shot classification
-Tags are assigned with a zero-shot natural language inference model, which scores how strongly a text implies a hypothesis such as "This place is good for beaches." This needs no labeled training data. Activity labels are scored independently, since a city can suit several activities, and each label takes its highest score across a city's text chunks: one clear paragraph about beaches is enough evidence. Budget is a choice between "affordable" and "expensive", read from the Understand, Eat, Drink and Sleep sections, where guides discuss prices, and averaged across chunks, so a single mention of cheap street food doesn't make an expensive city look affordable. To keep run time manageable on a laptop, at most two chunks per section are scored. All raw scores are saved, so tag thresholds can be tuned without rerunning the model.
+Tags are assigned with a zero-shot natural language inference model, which scores how strongly a text implies a hypothesis such as "This place is good for beaches." This needs no labeled training data. Activity labels are scored independently, since a city can suit several activities, and each label takes its highest score across a city's text chunks: one clear paragraph about beaches is enough evidence. Budget is read from the Understand, Eat, Drink and Sleep sections, where guides discuss prices, and averaged across chunks, so a single mention of cheap street food doesn't make an expensive city look affordable. To keep run time manageable on a laptop, at most two chunks per section are scored. All raw scores are saved, so tag thresholds can be tuned without rerunning the model.
 
 To check that the labels capture distinct information, activity scores were computed for a random sample of 100 cities and compared with Spearman rank correlation. No pair of labels exceeded 0.56 (hiking and nature), so all twelve labels were kept. The correlations form sensible groups, culture (museums, history, architecture, art), outdoors (hiking, nature) and lively cities (nightlife, food, festivals, shopping), and beaches correlate negatively with museums and art, suggesting the scores reflect real differences between destinations.
 
@@ -86,13 +92,54 @@ Estimating how expensive a city is turned out to be the hardest part of tagging.
 
 Averaging confident chunks fixed the squeeze and identified affordable destinations well, for example Hanoi at 0.04 and Bangkok at 0.21. None of the variants, however, could separate expensive cities from mid-range ones: Zurich and Lisbon received the same score. The underlying reason is that travel guides describe prices relative to the local context ("cheaper than Amsterdam", "pricier than the rest of the country"), so the text supports comparisons within a region but not a single global scale. Budget is therefore used only as a soft signal in recommendations, for cities with at least three confident chunks, and never as a filter. A country-level price index could provide the missing global scale in a later version.
 
+### A short quiz instead of a form
+Users describe their taste through six "this or that" questions, each mapping to a few activity labels, plus one budget question ("How does your wallet feel about this trip?"). Picking between two concrete options is quicker and more fun than rating twelve activities on a scale, and it still produces a weight for every label. The answers also assign one of four personas (Slow Explorer, Culture Hunter, Trail Seeker, City Buzz Seeker), based on which group of labels gets the most weight. The persona is only a label shown to the user: recommendations always use the full weights. The quiz lives in `models/quiz.json`, so the planned web interface can use the same file.
+
+### Content-based recommender
+Each city's score combines three parts:
+
+- **Activity match:** the weighted average of the city's percentiles for the user's activities, from 0 to 1. Percentiles are used rather than raw scores for the same reason as in relative tags: they make labels comparable.
+- **Similarity to feedback:** similarity to the cities the user liked, minus half the similarity to the cities they disliked. Dislikes count less because they are ambiguous (a user may reject a city for one reason only) and because similarity is broad: at full weight, one dislike would push down a whole region. This follows the Rocchio method from information retrieval, where negative feedback is traditionally weighted lower.
+- **Budget:** when the user asks for an affordable trip, a small bonus or penalty of at most ±0.1, applied only where the budget estimate is reliable. It works as a tie-breaker between similar cities, in line with budget being a soft signal.
+
+The share of the score given to feedback grows with the number of cities judged: `n / (n + 6)`, so 0.14 after one city and 0.5 after six. Six is the number of quiz questions, so feedback counts as much as the quiz once the user has judged as many cities as questions they answered. A fixed weight would either ignore early feedback or let a single click override the quiz.
+
+Activity scores and similarities live on different scales. Among the top candidates, activity scores fall in a narrow band (about 0.90 to 0.98), while similarity percentiles spread over the full range from 0 to 1, so even a small weight on similarity decided the order of the top cities. Raw similarities are therefore rescaled to the mean and spread of the activity scores before blending, so a weight means the same for both parts.
+
+The final list is diversified with at most two cities per country, since cities in the same country often have similar guides and score alike. Each recommendation is explained by up to three activities where the city stands out for this user, ranked by their contribution to the score, plus similarity and budget when they apply.
+
+### What "similar" means: text embeddings vs tag profiles
+Two ways of measuring similarity between cities were compared on the same users: cosine similarity between text embeddings, and cosine similarity between activity profiles (each city's twelve percentiles, centred on 0.5 so the comparison looks at the shape of the profile rather than its overall level).
+
+The two behave very differently. After liking Cali, text similarity filled 8 of the 10 recommendations with Latin American cities and the other 2 with Spanish ones, and rescaling the scores did not change this, so the effect comes from the embeddings themselves. Guides to cities in the same region share vocabulary (plazas, colonial churches, local dishes, place names), and the embedding picks that up more than what a city offers. Liking Da Nang showed the same pattern, with 6 of 10 recommendations in East and Southeast Asia, but also showed its strength: the top pick was Huế, the historic city 100 km away, a strong suggestion for a culture-leaning traveller who liked Da Nang.
+
+Tag similarity, by contrast, barely moved the list. After liking Cali it kept 6 of the 8 eligible cities from the quiz-only list, and after liking Da Nang, the strongest beach city in the data, no beach cities appeared. Since tag profiles come from the same percentiles as the activity score, they mostly repeat what the quiz already knows. Text similarity is therefore used in the recommender, as the only source that adds information beyond the quiz, with its regional pull documented as a known behaviour.
+
+These tests used one quiz profile with two judged cities. The persona evaluation below repeats them systematically.
+
+### Evaluation with test personas
+Without real users, recommendation quality cannot be measured directly, so the evaluation checks whether the recommender behaves as designed. Four test personas, one per persona group with equal weights on its labels, are each run through three scenarios: no feedback, liking their top recommendation, and liking the top city for a contrasting activity (for example, beaches for the Culture Hunter). Each feedback scenario runs with both similarity sources. Budget is left open so that the known budget noise does not mix into the results.
+
+For every list, the evaluation records the overlap with the quiz-only list, the number of countries and continents, and the share of cities on the liked city's continent before and after the feedback. The difference between those two shares measures the regional pull. It also counts how many different personas each city is recommended to, since a city that appears for opposite tastes is either a genuine all-rounder or a sign of hubness. Continents come from the GeoNames country file.
+
+<!-- Fill after running personas.py: regional pull for text vs tags in the like_outside scenario, typical overlap with the quiz list, number of distinct cities across all lists, and any cities reaching all four personas. -->
+
+## Limitations
+
+- **Large cities with district articles.** Wikivoyage splits its biggest cities into district pages, leaving the main article mostly about logistics. Rome, for example, ranks in the bottom half of cities for history. Fetching district pages would fix this.
+- **Budget has no global scale.** Sydney (0.13) and Denver (0.09) score as cheaper than most cities, while Kyoto scores 0.99, because guides describe prices relative to their own region. The small budget weight limits the damage, but these cities are still labelled affordable.
+- **Relative tags can't tell kinds of activities apart.** Moss in Norway ranks among the top cities for beaches, likely because its guide often mentions local swimming spots.
+- **Text similarity is regional.** Liking a city mostly pulls in cities from the same region, as described above.
+- **The quiz limits variety.** Six binary questions allow only 64 answer combinations, so users with the same answers get the same first list until they give feedback. <!-- Add the result of check_quiz_coverage.py here. -->
+- **The evaluation checks behaviour, not quality.** Whether the suggestions are good trips can only be measured against real choices, which is the goal of the collaborative-filtering phase.
+
 ## Project structure
 
 ```
 src/travel_recsys/
 ├── data/         collecting and cleaning data
 ├── features/     embeddings and tags
-├── models/       content-based and collaborative recommenders
+├── models/       quiz, content-based and collaborative recommenders
 └── evaluation/   metrics and test personas
 scripts/          checks for individual steps
 notebooks/        exploration only
@@ -107,11 +154,12 @@ pip install -r requirements.txt
 pip install -e .
 ```
 
-Download the GeoNames city file into `data/raw/`:
+Download the GeoNames city and country files into `data/raw/`:
 
 ```bash
 curl -L -o data/raw/cities15000.zip https://download.geonames.org/export/dump/cities15000.zip
 unzip data/raw/cities15000.zip -d data/raw
+curl -o data/raw/countryInfo.txt https://download.geonames.org/export/dump/countryInfo.txt
 ```
 
 ## Running the pipeline
@@ -125,30 +173,40 @@ python -m travel_recsys.data.d03clean_text
 python -m travel_recsys.features.f04embeddings
 caffeinate -i python -m travel_recsys.features.f050tags
 python -m travel_recsys.features.f051tags_embedding
+python -m travel_recsys.evaluation.label_correlation
 python -m travel_recsys.features.f052relative_tags
 python -m travel_recsys.features.f053budget
+python -m travel_recsys.evaluation.budget_quality
+python -m travel_recsys.evaluation.compare_tagging
+python -m travel_recsys.models.content_based
+python -m travel_recsys.evaluation.personas
 ```
 
-Steps 5a and 5b are independent of each other. The zero-shot tagging step is the slowest, taking up to an hour or more depending on the model.
+Steps 5a and 5b are independent of each other. The zero-shot tagging step is by far the slowest: with the large model it took about 7 hours on a MacBook. It saves its progress in blocks, so an interrupted run resumes where it stopped. `caffeinate -i` keeps the Mac awake while it runs.
 
 ## Results
 
-- Candidate cities from GeoNames: 3680 across 195 countries
-- Wikivoyage name matches: 2057, of which 1950 verified by coordinates (188 countries)
-- Cities with usable text after cleaning: 1608 (342 dropped for having under 300 words)
-- Median article length after cleaning: 1560 words
-- City embeddings: 1608 vectors of 384 dimensions, built from about 32000 text chunks
+- Candidate cities from GeoNames: 3,680 across 195 countries
+- Wikivoyage name matches: 2,057, of which 1,950 verified by coordinates (188 countries)
+- Cities with usable text after cleaning: 1,608 (342 dropped for having under 300 words)
+- Median article length after cleaning: 1,560 words
+- City embeddings: 1,608 vectors of 384 dimensions, built from about 32,000 text chunks
+<!-- Add after running: distinct cities recommended across all quiz answers, and the main persona evaluation numbers. -->
 
 ## Planned experiments
 
-- Zero-shot tagging vs embedding-similarity baseline
 - `deberta-v3-base-zeroshot-v2.0` vs `deberta-v3-large-zeroshot-v2.0` for tagging
 - Including the Buy section as a budget signal
 - An improved embedding baseline that takes the maximum similarity over chunks instead of the city average
 - A country-level price index combined with text-based budget scores
+- Fetching Wikivoyage district pages for the largest cities
+- Removing the regional component from embeddings, by subtracting each continent's average embedding before measuring similarity
+- Diversifying by content with maximal marginal relevance instead of a cap per country
+- Dislike scenarios in the persona evaluation
+- More varied first lists, through wildcard picks from lower ranks or quiz answers with three options
 
 ## Data sources and licenses
 
-- City data from [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
+- City and country data from [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
 - Destination text from [Wikivoyage](https://en.wikivoyage.org/), licensed under CC BY-SA.
 - Trip sequences (phase 2) from the [Booking.com Multi-Destination Trips dataset](https://huggingface.co/datasets/Booking-com/multi-destination-trip-dataset).
