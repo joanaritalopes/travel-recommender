@@ -1,4 +1,16 @@
 {
+  "region_question": {
+    "text": "Where would you like to go?",
+    "options": [
+      {"text": "Europe", "emoji": "🗼", "continent": "EU"},
+      {"text": "Asia", "emoji": "🏯", "continent": "AS"},
+      {"text": "Africa", "emoji": "🦒", "continent": "AF"},
+      {"text": "North America", "emoji": "🗽", "continent": "NA"},
+      {"text": "South America", "emoji": "🦜", "continent": "SA"},
+      {"text": "Oceania", "emoji": "🦘", "continent": "OC"},
+      {"text": "Anywhere, surprise me", "emoji": "🎲", "continent": null}
+    ]
+  },
   "questions": [
     {
       "text": "Your alarm goes off at 6am.",

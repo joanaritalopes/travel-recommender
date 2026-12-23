@@ -1,7 +1,8 @@
+import numpy as np
 import pandas as pd
 import pytest
 
-from travel_recsys.features.f050tags import ACTIVITY_LABELS
+from travel_recsys.config import ACTIVITY_LABELS
 from travel_recsys.models.content_based import (
     activity_score,
     budget_adjustment,
@@ -10,7 +11,9 @@ from travel_recsys.models.content_based import (
     explain,
     feedback_weight,
     general_level,
+    load_continents,
     match_scale,
+    recommend,
 )
 
 
@@ -117,3 +120,46 @@ def test_explain_lists_strongest_matches_first_and_at_most_three():
 def test_city_positions_rejects_unknown_cities():
     with pytest.raises(ValueError):
         city_positions(pd.DataFrame({"title": ["Lisbon"]}), ["Atlantis"])
+
+
+def test_turkey_is_in_europe(tmp_path):
+    path = tmp_path / "countryInfo.txt"
+    rows = [
+        "#ISO\tISO3\tISO-Numeric\tfips\tCountry\tCapital\tArea\tPopulation\tContinent",
+        "TR\tTUR\t792\tTU\tTurkey\tAnkara\t780580\t82319724\tAS",
+        "JP\tJPN\t392\tJA\tJapan\tTokyo\t377835\t126529100\tAS",
+        "US\tUSA\t840\tUS\tUnited States\tWashington\t9629091\t327167434\tNA",
+    ]
+    path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+    continents = load_continents(path)
+    assert continents["TR"] == "EU"
+    assert continents["JP"] == "AS"
+    assert continents["US"] == "NA"
+
+
+def continent_cities():
+    cities = pd.DataFrame({
+        "title": ["Lisbon", "Istanbul", "Kyoto"],
+        "country_code": ["PT", "TR", "JP"],
+        "continent": ["EU", "EU", "AS"],
+    })
+    for label in ACTIVITY_LABELS:
+        cities[f"{label}_pct"] = 0.5
+    cities["history_pct"] = [0.9, 0.8, 1.0]
+    return cities
+
+
+def test_recommend_keeps_only_the_chosen_continent():
+    top = recommend(continent_cities(), np.eye(3), activity_weights={"history": 1.0}, continent="EU")
+    assert set(top["title"]) == {"Lisbon", "Istanbul"}
+
+
+def test_recommend_without_continent_keeps_every_city():
+    top = recommend(continent_cities(), np.eye(3), activity_weights={"history": 1.0})
+    assert top["title"].iloc[0] == "Kyoto"
+    assert len(top) == 3
+
+
+def test_recommend_rejects_unknown_continents():
+    with pytest.raises(ValueError, match="no cities on continent"):
+        recommend(continent_cities(), np.eye(3), activity_weights={"history": 1.0}, continent="AN")

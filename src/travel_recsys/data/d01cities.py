@@ -16,12 +16,14 @@ KEEP_COLUMNS = [
     "latitude", "longitude", "population",
 ]
 
+MIN_POPULATION = 15000
+EXCLUDED_FEATURE_CODES = {"PPLX"}
 
 
 def load_data(path) -> pd.DataFrame:
     return pd.read_csv(
         path,
-        sep='\t',
+        sep="\t",
         header=None,
         names=GEONAMES_COLUMNS,
         quoting=csv.QUOTE_NONE,
@@ -29,28 +31,26 @@ def load_data(path) -> pd.DataFrame:
     )
 
 
-def select_candidates(df, min_population = 30000, max_per_country=30) -> pd.DataFrame:
-    selected = (df['population'] >= min_population) & (df['feature_code'] != 'PPLX')
+def select_candidates(df, min_population=MIN_POPULATION) -> pd.DataFrame:
+    """Every town above the population floor, except districts of larger cities."""
+    selected = (df["population"] >= min_population) & ~df["feature_code"].isin(EXCLUDED_FEATURE_CODES)
     return (
         df.loc[selected]
-        .sort_values('population', ascending=False)
-        .groupby('country_code')
-        .head(max_per_country)
+        .sort_values("population", ascending=False)
         .loc[:, KEEP_COLUMNS]
         .reset_index(drop=True)
     )
 
 
 def main():
-    df = load_data(DATA_RAW / 'cities15000.txt')
+    df = load_data(DATA_RAW / "cities15000.txt")
     selected = select_candidates(df)
 
-    out_path = DATA_INTERIM / 'selected_cities.csv'
+    out_path = DATA_INTERIM / "selected_cities.csv"
     selected.to_csv(out_path, index=False)
 
     print(f"{len(selected)} cities across {selected['country_code'].nunique()} countries")
     print(f"saved to {out_path}")
-
 
 
 if __name__ == "__main__":

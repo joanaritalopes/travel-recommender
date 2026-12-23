@@ -1,4 +1,11 @@
-import { answersToWeights, budgetFromAnswer, buildModel, personaFor, recommend } from "./recommender.js";
+import {
+  answersToWeights,
+  budgetFromAnswer,
+  buildModel,
+  continentFromAnswer,
+  personaFor,
+  recommend,
+} from "./recommender.js";
 
 const PAGE_SIZE = 10;
 const MAX_CITIES = 30;
@@ -39,7 +46,7 @@ function guideUrl(position) {
 }
 
 function allQuestions() {
-  return [...model.quiz.questions, model.quiz.budget_question];
+  return [model.quiz.region_question, ...model.quiz.questions, model.quiz.budget_question];
 }
 
 function render(html) {
@@ -60,7 +67,7 @@ function showStart() {
     <div class="start">
       <div class="big-emoji" aria-hidden="true">🧭</div>
       <h1>Where should you go next?</h1>
-      <p class="muted">Seven quick questions, then ten cities picked for you from ${model.n.toLocaleString("en")} travel guides.</p>
+      <p class="muted">${allQuestions().length} quick questions, then ten cities picked for you from ${model.n.toLocaleString("en")} travel guides.</p>
       <button class="primary" data-action="begin">Start</button>
     </div>
   `);
@@ -130,14 +137,25 @@ function feedbackSummary() {
   `;
 }
 
+function listEnd(cities, regionName) {
+  if (cities.length < shown) {
+    return `<span class="muted">That's every match we have in ${escape(regionName)}, with at most two cities per country. Take the quiz again and pick "Anywhere" for more.</span>`;
+  }
+  if (shown >= MAX_CITIES) return `<span class="muted">That's your top ${MAX_CITIES}.</span>`;
+  return `<button class="primary" data-action="next-page">Show me ${PAGE_SIZE} more</button>`;
+}
+
 function showResults({ scroll = true } = {}) {
-  const weights = answersToWeights(model.quiz, answers.slice(0, -1));
+  const continent = continentFromAnswer(model.quiz, answers[0]);
+  const regionName = model.quiz.region_question.options[answers[0]].text;
+  const weights = answersToWeights(model.quiz, answers.slice(1, -1));
   const persona = model.quiz.personas.find((p) => p.name === personaFor(model.quiz, weights));
   const cities = recommend(model, {
     weights,
     liked,
     disliked,
     budget: budgetFromAnswer(model.quiz, answers.at(-1)),
+    continent,
     k: shown,
   });
   render(`
@@ -145,13 +163,12 @@ function showResults({ scroll = true } = {}) {
       <div class="big-emoji" aria-hidden="true">${persona.emoji ?? ""}</div>
       <h2>You're a ${escape(persona.name)}</h2>
       <p>${escape(persona.description ?? "")}</p>
+      ${continent ? `<p class="muted">Cities in ${escape(regionName)}</p>` : ""}
     </div>
     ${feedbackSummary()}
     <ol class="cities">${cityItems(cities)}</ol>
     <div class="list-actions">
-      ${shown < MAX_CITIES
-        ? `<button class="primary" data-action="next-page">Show me ${PAGE_SIZE} more</button>`
-        : `<span class="muted">That's your top ${MAX_CITIES}.</span>`}
+      ${listEnd(cities, regionName)}
       <button class="link-button" data-action="restart">Take the quiz again</button>
     </div>
   `);

@@ -6,6 +6,7 @@ import {
   answersToWeights,
   budgetFromAnswer,
   buildModel,
+  continentFromAnswer,
   personaFor,
   recommend,
 } from "../../docs/recommender.js";
@@ -26,6 +27,7 @@ cases.forEach((reference, index) => {
       liked: reference.liked,
       disliked: reference.disliked,
       budget: budgetFromAnswer(model.quiz, reference.budget_answer),
+      continent: continentFromAnswer(model.quiz, reference.region_answer),
       k: reference.expected.length,
     });
 

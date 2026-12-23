@@ -1,11 +1,10 @@
-import json
 import time
 
 import numpy as np
 import pandas as pd
 import requests
 
-from travel_recsys.config import DATA_INTERIM, DATA_RAW
+from travel_recsys.config import DATA_INTERIM
 
 API_URL = "https://en.wikivoyage.org/w/api.php"
 HEADERS = {"User-Agent": "travel-recsys/0.1 (https://github.com/joanaritalopes; student project)"}
@@ -13,6 +12,7 @@ BATCH_SIZE = 50
 PAUSE = 0.2
 MAX_DISTANCE_KM = 55
 EARTH_RADIUS_KM = 6371
+N_REJECTED_SHOWN = 15
 
 
 def query(params) -> dict:
@@ -88,12 +88,6 @@ def verify_matches(matched) -> pd.DataFrame:
     return close.sort_values("distance_km").drop_duplicates("title").reset_index(drop=True)
 
 
-def fetch_text(title) -> str:
-    """Download the plain-text content of one Wikivoyage page."""
-    result = query({"titles": title, "prop": "extracts", "explaintext": 1})
-    return result["pages"][0].get("extract", "")
-
-
 def main():
     cities = pd.read_csv(DATA_INTERIM / "selected_cities.csv", keep_default_na=False)
     matched = match_pages(cities)
@@ -105,18 +99,11 @@ def main():
     print(f"{len(verified)} verified cities across {verified['country_code'].nunique()} countries")
 
     rejected = matched[matched["distance_km"] > MAX_DISTANCE_KM]
-    print(rejected.nlargest(15, "page_length")[["name", "country_code", "title", "distance_km"]].round(0).to_string(index=False))
+    columns = ["name", "country_code", "title", "distance_km"]
+    print(rejected.nlargest(N_REJECTED_SHOWN, "page_length")[columns].round(0).to_string(index=False))
 
-    verified.to_csv(DATA_INTERIM / "matched_cities.csv", index=False)
-
-    out_path = DATA_RAW / "wikivoyage_pages.jsonl"
-    geonameids = verified["geonameid"].tolist()
-    titles = verified["title"].tolist()
-    with open(out_path, "w", encoding="utf-8") as f:
-        for geonameid, title in zip(geonameids, titles):
-            record = {"geonameid": geonameid, "title": title, "text": fetch_text(title)}
-            f.write(json.dumps(record, ensure_ascii=False) + "\n")
-            time.sleep(PAUSE)
+    out_path = DATA_INTERIM / "matched_cities.csv"
+    verified.to_csv(out_path, index=False)
     print(f"saved to {out_path}")
 
 

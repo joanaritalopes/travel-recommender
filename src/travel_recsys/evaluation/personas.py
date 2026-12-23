@@ -3,9 +3,8 @@ from collections import defaultdict
 import numpy as np
 import pandas as pd
 
-from travel_recsys.config import DATA_RAW, REPORTS
-from travel_recsys.features.f050tags import ACTIVITY_LABELS
-from travel_recsys.models.content_based import TOP_K, load_city_data, recommend
+from travel_recsys.config import ACTIVITY_LABELS, REPORTS
+from travel_recsys.models.content_based import TOP_K, load_city_data, load_continents, recommend
 
 PERSONAS = {
     "Slow Explorer": ["relaxation", "beaches"],
@@ -27,18 +26,6 @@ def tag_vectors(cities) -> np.ndarray:
     profiles = cities[[f"{label}_pct" for label in ACTIVITY_LABELS]].fillna(0.5).to_numpy() - 0.5
     norms = np.linalg.norm(profiles, axis=1, keepdims=True)
     return profiles / np.where(norms == 0, 1.0, norms)
-
-
-def load_continents() -> dict[str, str]:
-    """Country code to continent code from GeoNames, skipping the header lines that start with '#'."""
-    continents = {}
-    with open(DATA_RAW / "countryInfo.txt", encoding="utf-8") as file:
-        for line in file:
-            if line.startswith("#"):
-                continue
-            fields = line.rstrip("\n").split("\t")
-            continents[fields[0]] = fields[8]
-    return continents
 
 
 def persona_weights(labels) -> dict[str, float]:

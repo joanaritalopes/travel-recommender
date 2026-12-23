@@ -1,21 +1,14 @@
 import pandas as pd
 
-from travel_recsys.config import ARTIFACTS
+from travel_recsys.config import TOP_SHARE, relative_output_path
 from travel_recsys.features.f050tags import (
     ACTIVITY_LABELS,
     MAX_TAGS,
     TAG_THRESHOLD,
-    model_short_name,
     output_path,
 )
 
-TOP_SHARE = 0.3
 EXAMPLE_CITIES = ["Lisbon", "Paris", "Kyoto", "Bangkok", "Zurich", "Pokhara"]
-
-
-def relative_output_path():
-    """Where the relative tag table for the current model is saved."""
-    return ARTIFACTS / f"city_tags_relative_{model_short_name()}.csv"
 
 
 def label_percentiles(scores) -> pd.DataFrame:

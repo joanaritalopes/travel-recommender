@@ -3,10 +3,15 @@ from collections import Counter
 import numpy as np
 import pandas as pd
 
-from travel_recsys.config import ARTIFACTS, DATA_INTERIM
-from travel_recsys.features.f050tags import ACTIVITY_LABELS
-from travel_recsys.features.f052relative_tags import TOP_SHARE, relative_output_path
-from travel_recsys.features.f053budget import budget_output_path
+from travel_recsys.config import (
+    ACTIVITY_LABELS,
+    ARTIFACTS,
+    DATA_INTERIM,
+    DATA_RAW,
+    TOP_SHARE,
+    budget_output_path,
+    relative_output_path,
+)
 from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
 
 GENERALITY_WEIGHT = 0.5
@@ -20,10 +25,25 @@ MAX_PER_COUNTRY = 2
 MATCH_PERCENTILE = 1 - TOP_SHARE
 MAX_REASONS = 3
 TOP_K = 10
+CONTINENT_OVERRIDES = {"TR": "EU"}
+
+
+def load_continents(path=DATA_RAW / "countryInfo.txt") -> dict[str, str]:
+    """Country code to continent code from GeoNames, with the project's 
+    own corrections,such as Turkey in Europe."""
+    continents = {}
+    with open(path, encoding="utf-8") as file:
+        for line in file:
+            if line.startswith("#"):
+                continue
+            fields = line.rstrip("\n").split("\t")
+            continents[fields[0]] = fields[8]
+    return continents | CONTINENT_OVERRIDES
 
 
 def load_city_data() -> tuple[pd.DataFrame, np.ndarray]:
-    """One table with every city's percentiles, budget and country, aligned row by row with the embeddings."""
+    """One table with every city's percentiles, budget, country and continent,
+    aligned row by row with the embeddings."""
     embeddings = np.load(ARTIFACTS / "city_embeddings.npy")
     index = pd.read_csv(ARTIFACTS / "city_index.csv", keep_default_na=False)
     tags = pd.read_csv(relative_output_path()).drop(columns="title")
@@ -40,6 +60,7 @@ def load_city_data() -> tuple[pd.DataFrame, np.ndarray]:
         .merge(countries, on="geonameid", how="left")
     )
     cities["tags"] = cities["tags"].fillna("")
+    cities["continent"] = cities["country_code"].map(load_continents()).fillna("")
     if len(cities) != len(embeddings):
         raise ValueError(f"{len(cities)} cities but {len(embeddings)} embeddings")
     return cities, embeddings
@@ -153,13 +174,15 @@ def explain(row, activity_weights, liked, budget) -> str:
 
 def recommend(
     cities, vectors, activity_weights=None, liked=(), disliked=(), budget="any", k=TOP_K,
-    generality_weight=GENERALITY_WEIGHT, feedback_prior=FEEDBACK_PRIOR,
+    generality_weight=GENERALITY_WEIGHT, feedback_prior=FEEDBACK_PRIOR, continent=None,
 ) -> pd.DataFrame:
     """Top k cities for a user, with scores and reasons; vectors decide what 'similar' means."""
     activity_weights = activity_weights or {}
     liked, disliked = list(liked), list(disliked)
     if not activity_weights and not (liked or disliked):
         raise ValueError("give activity weights, liked cities or disliked cities")
+    if continent and continent not in set(cities["continent"]):
+        raise ValueError(f"no cities on continent: {continent}")
 
     similarity_weight = feedback_weight(activity_weights, len(liked) + len(disliked), feedback_prior)
 
@@ -176,7 +199,10 @@ def recommend(
     )
 
     judged = set(liked) | set(disliked)
-    ranked = scored[~scored["title"].isin(judged)].sort_values("score", ascending=False)
+    candidates = scored[~scored["title"].isin(judged)]
+    if continent:
+        candidates = candidates[candidates["continent"] == continent]
+    ranked = candidates.sort_values("score", ascending=False)
     top = diversify(ranked, k, MAX_PER_COUNTRY)
     top["reason"] = top.apply(lambda row: explain(row, activity_weights, liked, budget), axis=1)
     return top[["title", "country_code", "score", "reason"]].round(3).reset_index(drop=True)
@@ -194,6 +220,10 @@ def main():
 
     first = recommend(cities, embeddings, activity_weights=weights, budget=budget)
     print(first.to_string(index=False))
+
+    print("\nsame answers, Europe only:")
+    europe = recommend(cities, embeddings, activity_weights=weights, budget=budget, continent="EU")
+    print(europe.to_string(index=False))
 
     liked, disliked = ["Da Nang"], ["Sydney"]
     print(f"\nafter liking {liked} and disliking {disliked}:")

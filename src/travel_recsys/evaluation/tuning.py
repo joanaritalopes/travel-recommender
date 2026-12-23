@@ -19,12 +19,18 @@ from travel_recsys.models.quizz import answers_to_weights, load_quiz
 GENERALITY_WEIGHTS = [0.0, 0.25, 0.5, 0.75, 1.0]
 FEEDBACK_PRIORS = [6, 12, 24, 48]
 BUDGETS = ["any", "affordable"]
+N_QUIZ_SAMPLE = 512
+SEED = 42
 
 
-def all_quiz_weights(quiz) -> list[dict[str, float]]:
-    """Activity weights for every possible combination of quiz answers."""
-    combinations = product([0, 1], repeat=len(quiz["questions"]))
-    return [answers_to_weights(quiz, list(answers)) for answers in combinations]
+def all_quiz_weights(quiz, n_sample=N_QUIZ_SAMPLE, seed=SEED) -> list[dict[str, float]]:
+    """Activity weights for every combination of quiz answers, or a fixed random sample when there are too many."""
+    combos = list(product(*[range(len(q["options"])) for q in quiz["questions"]]))
+    if len(combos) > n_sample:
+        rng = np.random.default_rng(seed)
+        picked = np.sort(rng.choice(len(combos), size=n_sample, replace=False))
+        combos = [combos[i] for i in picked]
+    return [answers_to_weights(quiz, list(answers)) for answers in combos]
 
 
 def load_population(cities) -> pd.Series:

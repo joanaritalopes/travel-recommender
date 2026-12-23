@@ -2,10 +2,15 @@ import json
 
 import numpy as np
 
-from travel_recsys.config import ROOT
-from travel_recsys.features.f050tags import ACTIVITY_LABELS
+from travel_recsys.config import ACTIVITY_LABELS, ROOT
 from travel_recsys.models import content_based as cb
-from travel_recsys.models.quizz import answers_to_weights, budget_from_answer, load_quiz, persona_for
+from travel_recsys.models.quizz import (
+    answers_to_weights,
+    budget_from_answer,
+    continent_from_answer,
+    load_quiz,
+    persona_for,
+)
 
 DATA_DIR = ROOT / "docs" / "data"
 REFERENCE_PATH = ROOT / "tests" / "js" / "reference_cases.json"
@@ -32,6 +37,7 @@ def city_table(cities) -> dict:
     return {
         "title": cities["title"].tolist(),
         "country": cities["country_code"].tolist(),
+        "continent": cities["continent"].tolist(),
         "percentiles": percentiles.to_numpy().tolist(),
         "general": cb.general_level(cities).tolist(),
         "budget_bonus": cb.budget_adjustment(cities, "affordable").tolist(),
@@ -44,12 +50,16 @@ def reference_cases(cities, embeddings, quiz) -> list[dict]:
     positions = {title: i for i, title in enumerate(cities["title"])}
     cases = []
     for _ in range(N_REFERENCE_CASES):
+        region_answer = int(rng.integers(len(quiz["region_question"]["options"])))
         answers = [int(rng.integers(len(question["options"]))) for question in quiz["questions"]]
         budget_answer = int(rng.integers(len(quiz["budget_question"]["options"])))
+        continent = continent_from_answer(quiz, region_answer)
         weights = answers_to_weights(quiz, answers)
         budget = budget_from_answer(quiz, budget_answer)
 
-        first = cb.recommend(cities, embeddings, activity_weights=weights, budget=budget, k=REFERENCE_K)
+        first = cb.recommend(
+            cities, embeddings, activity_weights=weights, budget=budget, k=REFERENCE_K, continent=continent,
+        )
         n_liked, n_disliked = int(rng.integers(0, 3)), int(rng.integers(0, 2))
         picks = first["title"].to_numpy()[rng.choice(len(first), n_liked + n_disliked, replace=False)]
         liked, disliked = list(picks[:n_liked]), list(picks[n_liked:])
@@ -57,8 +67,10 @@ def reference_cases(cities, embeddings, quiz) -> list[dict]:
         result = cb.recommend(
             cities, embeddings,
             activity_weights=weights, liked=liked, disliked=disliked, budget=budget, k=REFERENCE_K,
+            continent=continent,
         )
         cases.append({
+            "region_answer": region_answer,
             "answers": answers,
             "budget_answer": budget_answer,
             "liked": [positions[title] for title in liked],

@@ -2,10 +2,9 @@ from collections import Counter
 
 import pandas as pd
 
-from travel_recsys.config import ROOT
+from travel_recsys.config import ACTIVITY_LABELS, ROOT
 from travel_recsys.evaluation.baseline import method_lists, tag_matrix
 from travel_recsys.evaluation.tuning import all_quiz_weights, load_population
-from travel_recsys.features.f050tags import ACTIVITY_LABELS
 from travel_recsys.models.content_based import load_city_data
 from travel_recsys.models.quizz import load_quiz
 

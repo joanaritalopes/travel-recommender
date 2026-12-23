@@ -2,27 +2,16 @@ import pandas as pd
 from tqdm import tqdm
 from transformers import pipeline
 
-from travel_recsys.config import ARTIFACTS, DATA_PROCESSED
+from travel_recsys.config import ARTIFACTS, DATA_PROCESSED, MODEL_NAME, budget_output_path, model_short_name
 from travel_recsys.features.f04embeddings import chunk, pick_device
-from travel_recsys.features.f050tags import (
-    BLOCK_SIZE,
-    BUDGET_SECTIONS,
-    CHECKPOINT_DIR,
-    MAX_CHUNKS_PER_SECTION,
-    MODEL_NAME,
-    model_short_name,
-)
+from travel_recsys.features.f050tags import BLOCK_SIZE, CHECKPOINT_DIR, MAX_CHUNKS_PER_SECTION
 
+BUDGET_SECTIONS = ["understand", "eat", "drink", "sleep"]
 BUDGET_HYPOTHESES = {
     "visiting": ("Visiting this place is {}.", ["affordable", "expensive"]),
     "prices": ("Prices here are {}.", ["low", "high"]),
 }
 CONFIDENCE_MARGIN = 0.2
-
-
-def budget_output_path():
-    """Where the city-level budget scores for the current model are saved."""
-    return ARTIFACTS / f"city_budget_{model_short_name()}.csv"
 
 
 def chunk_rows(records, offset, sections) -> pd.DataFrame:

@@ -8,3 +8,5 @@ data/processed/*
 artifacts/*
 !**/.gitkeep
 travenv
+artifacts_1608/
+reports_1608/

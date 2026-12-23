@@ -31,6 +31,10 @@ export function budgetFromAnswer(quiz, answer) {
   return quiz.budget_question.options[answer].budget;
 }
 
+export function continentFromAnswer(quiz, answer) {
+  return quiz.region_question.options[answer].continent;
+}
+
 export function personaFor(quiz, weights) {
   const weightOf = Object.fromEntries(weights);
   let best = null;
@@ -128,7 +132,10 @@ function explain(model, i, weights, liked, budget, similarityPct, bonus) {
   return { labels, similar, affordable, reason: parts.join(", ") };
 }
 
-export function recommend(model, { weights, liked = [], disliked = [], budget = "any", k = 10 }) {
+export function recommend(model, { weights, liked = [], disliked = [], budget = "any", k = 10, continent = null }) {
+  if (continent && !model.cities.continent.includes(continent)) {
+    throw new Error(`no cities on continent: ${continent}`);
+  }
   const judged = new Set([...liked, ...disliked]);
   const nJudged = liked.length + disliked.length;
   const similarityWeight = weights.length ? nJudged / (nJudged + model.settings.feedback_prior) : 1;
@@ -140,7 +147,11 @@ export function recommend(model, { weights, liked = [], disliked = [], budget = 
   const bonus = model.cities.budget_bonus.map((b) => (budget === "affordable" ? b : 0));
   const score = activity.map((a, i) => (1 - similarityWeight) * a + similarityWeight * similarity[i] + bonus[i]);
 
-  const ranked = score.map((_, i) => i).filter((i) => !judged.has(i)).sort((a, b) => score[b] - score[a]);
+  const ranked = score
+    .map((_, i) => i)
+    .filter((i) => !judged.has(i))
+    .filter((i) => !continent || model.cities.continent[i] === continent)
+    .sort((a, b) => score[b] - score[a]);
   const perCountry = new Map();
   const chosen = [];
   for (const i of ranked) {
