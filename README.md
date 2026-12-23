@@ -169,4 +169,4 @@ tests/            unit tests and the JavaScript parity test
 
 - City and country data from [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
 - Destination text from [Wikivoyage](https://en.wikivoyage.org/), licensed under CC BY-SA.
-- Page views from the [Wikimedia Pageviews API](https://wikitech.wikimedia.org/wiki/Analytics/AQS/Pageviews), released under CC0.
+- Page views from the [Wikimedia Analytics API](https://doc.wikimedia.org/analytics-api).
