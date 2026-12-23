@@ -12,7 +12,7 @@ from travel_recsys.models.quizz import load_quiz
 FAMOUS_CITIES = [
     "Rome", "Florence", "Vienna", "Prague", "Barcelona", "Lisbon", "Amsterdam", "Edinburgh",
     "Dubrovnik", "Reykjavík", "Istanbul", "Marrakech", "Cape Town", "Kyoto", "Bangkok",
-    "Sydney", "Rio de Janeiro", "Cusco", "New Orleans",
+    "Sydney", "Rio de Janeiro", "Cuzco", "New Orleans",
 ]
 N_PER_METHOD = 10
 SEED = 42
@@ -47,12 +47,12 @@ def pick(counter, n, taken) -> list[str]:
 
 
 def labelled_rows(path) -> pd.DataFrame:
-    """Rows of an existing label file where every activity already has a label."""
+    """Rows of an existing label file that have been labelled; an empty cell in them means unclear."""
     if not path.exists():
         return pd.DataFrame(columns=["title", *ACTIVITY_LABELS])
     previous = pd.read_csv(path, keep_default_na=False, dtype=str)
-    complete = (previous[ACTIVITY_LABELS] != "").all(axis=1)
-    return previous.loc[complete, ["title", *ACTIVITY_LABELS]]
+    labelled = (previous[ACTIVITY_LABELS] != "").any(axis=1)
+    return previous.loc[labelled, ["title", *ACTIVITY_LABELS]]
 
 
 def main():

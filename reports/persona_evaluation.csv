@@ -1,0 +1,21 @@
+persona,scenario,source,liked,overlap_with_quiz,n_countries,n_continents,liked_continent_share,quiz_continent_share
+Slow Explorer,quiz,,,1.0,9,5,,
+Slow Explorer,like_top,text,Kos,0.8,9,5,0.2,0.3
+Slow Explorer,like_top,tags,Kos,0.7,10,5,0.2,0.3
+Slow Explorer,like_outside,text,Mazatlan,0.9,9,5,0.3,0.2
+Slow Explorer,like_outside,tags,Mazatlan,0.8,9,5,0.2,0.2
+Culture Hunter,quiz,,,1.0,9,3,,
+Culture Hunter,like_top,text,Yangon,0.7,10,3,0.4,0.3
+Culture Hunter,like_top,tags,Yangon,0.8,9,3,0.2,0.3
+Culture Hunter,like_outside,text,Da Nang,0.8,10,2,0.5,0.3
+Culture Hunter,like_outside,tags,Da Nang,0.7,8,2,0.4,0.3
+Trail Seeker,quiz,,,1.0,8,4,,
+Trail Seeker,like_top,text,Palo Alto,0.7,8,4,0.5,0.5
+Trail Seeker,like_top,tags,Palo Alto,0.8,9,4,0.4,0.5
+Trail Seeker,like_outside,text,Kota Bharu,0.8,8,4,0.4,0.3
+Trail Seeker,like_outside,tags,Kota Bharu,0.9,8,4,0.3,0.3
+City Buzz Seeker,quiz,,,1.0,9,3,,
+City Buzz Seeker,like_top,text,Fukuoka,0.9,8,3,0.5,0.5
+City Buzz Seeker,like_top,tags,Fukuoka,0.9,8,3,0.5,0.5
+City Buzz Seeker,like_outside,text,Ulaanbaatar,1.0,9,3,0.5,0.5
+City Buzz Seeker,like_outside,tags,Ulaanbaatar,0.9,8,3,0.5,0.5

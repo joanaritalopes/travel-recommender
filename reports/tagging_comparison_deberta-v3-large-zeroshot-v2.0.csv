@@ -1,0 +1,13 @@
+label,spearman,top_20_overlap
+beaches,0.57,0.1
+nightlife,0.34,0.05
+museums,0.34,0.0
+history,0.24,0.1
+architecture,0.36,0.05
+art,0.3,0.1
+hiking,0.28,0.1
+nature,0.36,0.15
+food,0.14,0.0
+shopping,0.25,0.0
+festivals,0.23,0.1
+relaxation,0.26,0.05

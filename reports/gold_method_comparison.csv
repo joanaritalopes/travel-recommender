@@ -1,0 +1,4 @@
+method,judged_picks,distinct_cities,gold_relevance
+recommender,964,25,0.5809776035398443
+tag_count,845,27,0.6242273111503881
+any_gold_city,19968,39,0.5588150492447367

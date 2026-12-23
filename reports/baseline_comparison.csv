@@ -1,0 +1,4 @@
+method,distinct_cities,most_common_city,most_common_share,mean_match,tag_share,median_population
+popularity,10,Shanghai,1.0,0.48877071012863005,0.2894942096748737,14695299.0
+tag_count,309,Guangzhou,0.212890625,0.7557601562993213,0.6980380464804293,1404452.0
+recommender,362,Málaga,0.251953125,0.8102966584300032,0.6268436316287879,428450.0

@@ -7,8 +7,10 @@ from travel_recsys.config import ACTIVITY_LABELS, REPORTS
 from travel_recsys.evaluation.baseline import method_lists, tag_matrix
 from travel_recsys.evaluation.gold_sample import LABELS_PATH
 from travel_recsys.evaluation.tuning import all_quiz_weights, load_population
-from travel_recsys.models.content_based import load_city_data
+from travel_recsys.models.content_based import GENERALITY_WEIGHT, load_city_data
 from travel_recsys.models.quizz import load_quiz
+
+WEIGHTS_TO_CHECK = [0.0, 0.25, 0.5]
 
 
 def load_gold() -> pd.DataFrame:
@@ -78,7 +80,7 @@ def gold_relevance(labels, weights) -> float:
     return sum(weight * labels[label] for label, weight in known.items()) / sum(known.values())
 
 
-def method_comparison(cities, embeddings, gold, quiz_weights) -> pd.DataFrame:
+def method_comparison(cities, embeddings, gold, quiz_weights, generality_weight=GENERALITY_WEIGHT) -> pd.DataFrame:
     """Hand-label relevance of the cities only one method recommends, across all quiz answers."""
     gold_by_title = gold.set_index("title")
     gold_titles = set(gold_by_title.index)
@@ -91,7 +93,7 @@ def method_comparison(cities, embeddings, gold, quiz_weights) -> pd.DataFrame:
             scores["any_gold_city"].append(gold_relevance(gold_by_title.loc[title], weights))
             judged["any_gold_city"].add(title)
 
-        lists = method_lists(cities, embeddings, population, tags, weights)
+        lists = method_lists(cities, embeddings, population, tags, weights, generality_weight)
         recommender, tag_count = set(lists["recommender"]), set(lists["tag_count"])
         for method, own, other in [("recommender", recommender, tag_count), ("tag_count", tag_count, recommender)]:
             for title in (own - other) & gold_titles:
@@ -112,9 +114,10 @@ def method_comparison(cities, embeddings, gold, quiz_weights) -> pd.DataFrame:
 def main():
     cities, embeddings = load_city_data()
     gold = load_gold()
+    quiz_weights = all_quiz_weights(load_quiz())
 
     accuracy = tag_accuracy(cities, gold)
-    comparison = method_comparison(cities, embeddings, gold, all_quiz_weights(load_quiz()))
+    comparison = method_comparison(cities, embeddings, gold, quiz_weights)
 
     REPORTS.mkdir(parents=True, exist_ok=True)
     accuracy.to_csv(REPORTS / "gold_tag_accuracy.csv", index=False)
@@ -123,6 +126,13 @@ def main():
     print(accuracy.round(2).to_string(index=False))
     print()
     print(comparison.round(3).to_string(index=False))
+
+    print("\nmethod comparison by generality weight:")
+    sweep = pd.concat([
+        method_comparison(cities, embeddings, gold, quiz_weights, weight).assign(generality_weight=weight)
+        for weight in WEIGHTS_TO_CHECK
+    ])
+    print(sweep.pivot(index="generality_weight", columns="method", values="gold_relevance").round(3).to_string())
 
 
 if __name__ == "__main__":

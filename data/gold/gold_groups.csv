@@ -7,6 +7,7 @@ Barcelona,famous
 Lisbon,famous
 Amsterdam,famous
 Edinburgh,famous
+Dubrovnik,famous
 Reykjavík,famous
 Istanbul,famous
 Marrakech,famous
@@ -15,23 +16,25 @@ Kyoto,famous
 Bangkok,famous
 Sydney,famous
 Rio de Janeiro,famous
-Sheki,only_recommender
+Cuzco,famous
+New Orleans,famous
 Málaga,only_recommender
-Vancouver,only_recommender
-João Pessoa,only_recommender
-Skopje,only_recommender
-Morelia,only_recommender
-Cali,only_recommender
+Riga,only_recommender
 Trondheim,only_recommender
-Bologna,only_recommender
-Hilversum,only_recommender
-Vientiane,only_tag_count
-Helsinki,only_tag_count
-Shenzhen,only_tag_count
-Indore,only_tag_count
+Vancouver,only_recommender
+Sheki,only_recommender
+Santo Domingo,only_recommender
+Cali,only_recommender
+Goslar,only_recommender
+Lugano,only_recommender
+Morelia,only_recommender
 Dalian,only_tag_count
-Foshan,only_tag_count
-Chemnitz,only_tag_count
-Bamako,only_tag_count
-Lusaka,only_tag_count
-Querétaro,only_tag_count
+Damascus,only_tag_count
+Shenzhen,only_tag_count
+"Santa Cruz (city, Bolivia)",only_tag_count
+Mexico City,only_tag_count
+Bandung,only_tag_count
+Seoul,only_tag_count
+Puebla,only_tag_count
+Saint Petersburg,only_tag_count
+Delhi,only_tag_count

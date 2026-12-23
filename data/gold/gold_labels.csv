@@ -1,37 +1,40 @@
-﻿title,country_code,beaches,nightlife,museums,history,architecture,art,hiking,nature,food,shopping,festivals,relaxation
-Querétaro,MX,0,0,1,1,1,0,0,0,1,0,,0
-Bangkok,TH,0,1,1,1,1,0,0,0,1,1,1,1
-Vientiane,LA,0,0,0,1,1,0,0,0,1,0,1,1
-Dalian,CN,1,0,0,0,1,0,0,1,1,1,0,0
-Sheki,AZ,0,0,0,1,1,1,1,1,1,0,0,1
-Foshan,CN,0,0,0,1,1,1,0,0,1,0,,0
-Morelia,MX,0,0,1,1,1,0,0,0,1,0,1,0
-Kyoto,JP,0,0,1,1,1,1,1,1,1,1,1,1
-Reykjavík,IS,0,1,1,0,1,1,1,1,0,0,1,1
-Málaga,ES,1,1,0,0,0,0,0,0,1,0,0,1
-Istanbul,TR,0,1,1,1,1,1,0,0,1,1,0,1
-Lusaka,ZM,0,0,0,0,0,0,0,,0,0,0,0
-Rome,IT,0,1,1,1,1,1,0,0,1,1,0,0
+title,country_code,beaches,nightlife,museums,history,architecture,art,hiking,nature,food,shopping,festivals,relaxation
+Mexico City,MX,0,1,1,1,1,1,0,0,1,1,1,0
+Puebla,MX,0,0,1,1,1,1,0,0,1,0,1,0
 Barcelona,ES,1,1,1,1,1,1,0,0,1,1,1,0
-Indore,IN,0,0,0,1,1,0,0,0,1,1,1,0
-Rio de Janeiro,BR,1,1,0,0,0,0,1,1,0,0,1,1
-João Pessoa,BR,1,0,0,1,1,0,0,1,0,0,0,1
-Lisbon,PT,1,1,1,1,1,1,0,0,1,1,1,0
-Cape Town,ZA,1,1,1,1,0,1,1,1,1,1,0,1
-Florence,IT,0,0,1,1,1,1,0,0,1,1,0,0
-Bologna,IT,0,1,1,1,1,1,0,0,1,0,0,0
-Vienna,AT,0,1,1,1,1,1,0,0,1,1,1,1
-Bamako,ML,0,1,1,0,0,0,0,0,0,1,,0
-Prague,CZ,0,1,1,1,1,1,0,0,1,0,0,0
-Chemnitz,DE,0,0,1,,1,1,0,0,0,0,0,0
-Trondheim,NO,0,0,0,1,1,0,1,1,0,0,1,0
-Helsinki,FI,0,0,1,0,1,1,0,1,0,1,1,1
-Marrakech,MA,0,0,1,1,1,1,1,1,1,1,0,1
-Cali,CO,0,1,0,0,0,0,1,1,1,0,1,0
-Vancouver,CA,1,1,1,0,0,0,1,1,1,1,1,1
-Hilversum,NL,0,0,1,0,1,0,1,1,0,0,0,0
+Kyoto,JP,0,0,1,1,1,1,1,1,1,1,1,1
+Damascus,SY,0,0,0,1,1,0,0,0,1,1,0,0
+Goslar,DE,0,0,1,1,1,0,1,1,0,0,0,0
 Amsterdam,NL,0,1,1,1,1,1,0,0,0,1,1,0
-Skopje,MK,0,0,0,1,1,0,1,1,0,1,0,0
-Edinburgh,GB,0,1,1,1,1,1,1,0,0,1,1,0
+Lugano,CH,0,0,0,0,0,0,1,1,0,0,0,1
+Santo Domingo,DO,0,1,0,1,1,0,0,0,0,0,,0
 Sydney,AU,1,1,1,0,1,1,1,1,1,1,1,1
+Cuzco,PE,0,1,1,1,1,0,1,1,0,0,1,0
+Dubrovnik,HR,1,0,0,1,1,0,0,0,0,0,1,1
+Rio de Janeiro,BR,1,1,0,0,0,0,1,1,0,0,1,1
+Cape Town,ZA,1,1,1,1,0,1,1,1,1,1,0,1
+Málaga,ES,1,1,0,0,0,0,0,0,1,0,0,1
+Reykjavík,IS,0,1,1,0,1,1,1,1,0,0,1,1
+"Santa Cruz (city, Bolivia)",BO,0,1,0,0,0,0,,1,0,0,1,0
+Rome,IT,0,1,1,1,1,1,0,0,1,1,0,0
+Cali,CO,0,1,0,0,0,0,1,1,1,0,1,0
+Lisbon,PT,1,1,1,1,1,1,0,0,1,1,1,0
+Marrakech,MA,0,0,1,1,1,1,1,1,1,1,0,1
+Florence,IT,0,0,1,1,1,1,0,0,1,1,0,0
+Saint Petersburg,RU,0,1,1,1,1,1,0,0,0,0,1,0
+Trondheim,NO,0,0,0,1,1,0,1,1,0,0,1,0
+Vienna,AT,0,1,1,1,1,1,0,0,1,1,1,1
+Dalian,CN,1,0,0,0,1,0,0,1,1,1,0,0
+Seoul,KR,0,1,1,1,1,0,1,1,1,1,0,0
+Prague,CZ,0,1,1,1,1,1,0,0,1,0,0,0
+Bandung,ID,0,0,0,0,1,0,1,1,1,1,0,
+Sheki,AZ,0,0,0,1,1,1,1,1,1,0,0,1
 Shenzhen,CN,1,1,0,0,1,1,1,0,0,1,0,0
+Istanbul,TR,0,1,1,1,1,1,0,0,1,1,0,1
+Vancouver,CA,1,1,1,0,0,0,1,1,1,1,1,1
+New Orleans,US,0,1,1,1,1,1,0,0,1,0,1,0
+Riga,LV,0,1,1,1,1,0,0,0,0,0,0,0
+Edinburgh,GB,0,1,1,1,1,1,1,0,0,1,1,0
+Bangkok,TH,0,1,1,1,1,0,0,0,1,1,1,1
+Morelia,MX,0,0,1,1,1,0,0,0,1,0,1,0
+Delhi,IN,0,0,1,1,1,0,0,0,1,1,,0
