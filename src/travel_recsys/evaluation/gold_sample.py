@@ -1,3 +1,4 @@
+import shutil
 from collections import Counter
 
 import pandas as pd
@@ -18,6 +19,7 @@ SEED = 42
 GOLD_DIR = ROOT / "data" / "gold"
 LABELS_PATH = GOLD_DIR / "gold_labels.csv"
 GROUPS_PATH = GOLD_DIR / "gold_groups.csv"
+BACKUP_PATH = GOLD_DIR / "gold_labels_1608.csv"
 
 
 def disagreement_counts(cities, embeddings, population, quiz_weights) -> tuple[Counter, Counter]:
@@ -44,9 +46,20 @@ def pick(counter, n, taken) -> list[str]:
     return picked
 
 
+def labelled_rows(path) -> pd.DataFrame:
+    """Rows of an existing label file where every activity already has a label."""
+    if not path.exists():
+        return pd.DataFrame(columns=["title", *ACTIVITY_LABELS])
+    previous = pd.read_csv(path, keep_default_na=False, dtype=str)
+    complete = (previous[ACTIVITY_LABELS] != "").all(axis=1)
+    return previous.loc[complete, ["title", *ACTIVITY_LABELS]]
+
+
 def main():
-    if LABELS_PATH.exists():
-        raise FileExistsError(f"{LABELS_PATH} already exists; delete it first to draw a new sample")
+    GOLD_DIR.mkdir(parents=True, exist_ok=True)
+    if LABELS_PATH.exists() and not BACKUP_PATH.exists():
+        shutil.copy(LABELS_PATH, BACKUP_PATH)
+    previous = labelled_rows(LABELS_PATH)
 
     cities, embeddings = load_city_data()
     available = set(cities["title"])
@@ -69,13 +82,14 @@ def main():
     countries = dict(zip(cities["title"], cities["country_code"]))
     labels = groups[["title"]].sample(frac=1, random_state=SEED).reset_index(drop=True)
     labels.insert(1, "country_code", labels["title"].map(countries))
-    for label in ACTIVITY_LABELS:
-        labels[label] = ""
+    labels = labels.merge(previous, on="title", how="left")
+    labels[ACTIVITY_LABELS] = labels[ACTIVITY_LABELS].fillna("")
+    to_label = (labels[ACTIVITY_LABELS] == "").all(axis=1)
 
-    GOLD_DIR.mkdir(parents=True, exist_ok=True)
     groups.to_csv(GROUPS_PATH, index=False)
     labels.to_csv(LABELS_PATH, index=False)
-    print(f"{len(labels)} cities to label in {LABELS_PATH}")
+    print(f"{len(labels)} cities in {LABELS_PATH}: {len(labels) - to_label.sum()} reused, {to_label.sum()} to label")
+    print(labels.loc[to_label, ["title", "country_code"]].to_string(index=False))
 
 
 if __name__ == "__main__":

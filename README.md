@@ -2,80 +2,85 @@
 
 [![CI](https://github.com/joanaritalopes/travel-recommender/actions/workflows/ci.yml/badge.svg)](https://github.com/joanaritalopes/travel-recommender/actions/workflows/ci.yml)
 
-A city recommender that suggests travel destinations based on what a person enjoys, using NLP on travel-guide text. Users answer a short quiz, get ten cities with a reason for each, and can refine the list by liking or disliking cities. Every city's profile is built from its Wikivoyage article, with no labelled training data.
+**[Try the quiz](https://joanaritalopes.github.io/travel-recommender/)**
+
+A city recommender that suggests travel destinations based on what a person enjoys, using NLP on travel-guide text. Users pick a continent, answer a short quiz about a day of travel, and get ten cities with a reason for each, then refine the list by liking or disliking cities. The catalogue is the 1,000 most-read destinations on Wikivoyage, and every city's profile is built from its guide, with no labelled training data.
+
+## Try it
+
+The [web demo](https://joanaritalopes.github.io/travel-recommender/) runs the whole recommender in the browser: eight questions, ten cities with the reasons behind them, and up to 30 cities as you like and dislike them. It's a static page on GitHub Pages, with no server. The Python model exports its city data and constants, a JavaScript copy of the scoring runs on them, and an automated test checks that both give the same recommendations.
 
 ## How it works
 
 ```mermaid
 flowchart TD
-    A["GeoNames cities<br/>d01cities.py"] --> B["Wikivoyage pages<br/>d02wikivoyage.py"]
-    B --> C["Clean text<br/>d03clean_text.py"]
-    C --> D["City embeddings<br/>f04embeddings.py"]
-    C --> E["Zero-shot tags<br/>f050tags.py"]
-    D --> F["Embedding-similarity tags<br/>f051tags_embedding.py"]
-    E --> G["Tagging comparison<br/>compare_tagging.py"]
-    F --> G
-    E --> R["Relative tags<br/>f052relative_tags.py"]
-    C --> S["Budget scores<br/>f053budget.py"]
-    Q["Quiz<br/>quiz.json"] --> H["Content-based recommender<br/>content_based.py"]
-    D --> H
-    R --> H
-    S --> H
-    H --> I["Persona evaluation<br/>personas.py"]
-    H --> T["Tuning<br/>tuning.py"]
-    H --> U["Baselines and hand labels<br/>baseline.py, gold_eval.py"]
+    A["GeoNames cities<br/>d01cities.py"] --> B["Match to Wikivoyage<br/>d02wikivoyage.py"]
+    B --> C["Page views<br/>d03pageviews.py"]
+    C --> D["Catalogue of 1,000<br/>d04catalogue.py"]
+    D --> E["Guide text<br/>d05fetch_text.py"]
+    E --> F["Clean text<br/>d06clean_text.py"]
+    F --> G["City embeddings<br/>f04embeddings.py"]
+    F --> H["Zero-shot tags<br/>f050tags.py"]
+    G --> I["Embedding-similarity tags<br/>f051tags_embedding.py"]
+    H --> J["Relative tags<br/>f052relative_tags.py"]
+    F --> K["Budget scores<br/>f053budget.py"]
+    Q["Quiz<br/>quizz.json"] --> L["Content-based recommender<br/>content_based.py"]
+    G --> L
+    J --> L
+    K --> L
+    L --> M["Personas, tuning, baselines, hand labels<br/>evaluation/"]
+    L --> N["Web demo<br/>export_demo.py, docs/"]
 ```
 
-1. **Collect cities and guides.** Candidate cities come from GeoNames, and their travel guides from Wikivoyage through the MediaWiki API. Matching by name alone produced errors (a Bulgarian town matched to the US state of Montana), so every match is verified by comparing coordinates, leaving 1,950 cities.
-2. **Clean the text.** Only sections that describe a city's character (See, Do, Eat, Drink and similar) are kept, since logistics like airports and hotels make every city look alike. Cities with under 300 words are dropped, leaving 1,608.
-3. **Embed each city.** Each guide is split into chunks, embedded with a sentence-transformer, and averaged per section and then per city, so long restaurant lists don't dominate the profile. These embeddings are used to measure how similar two cities are.
-4. **Tag activities with zero-shot classification.** A natural language inference model scores twelve activities (beaches, museums, hiking, nightlife and more) from the text, without any labelled data. It beat a cheaper embedding-based baseline, which favoured single-theme towns and ranked inland cities high for beaches.
-5. **Make tags relative.** With fixed thresholds, 86% of cities were tagged "food", because every guide has an Eat section. A city now gets a tag only when it's in the top 30% of cities for that activity.
-6. **Estimate budget.** The same model reads price mentions. It recognises cheap cities well but can't rank expensive ones, since guides describe prices relative to their region, so budget is only used as a small tie-breaker.
-7. **Turn a quiz into preferences.** Six "this or that" questions and a budget question produce a weight for every activity.
-8. **Recommend.** Each city is scored by how well it matches the user's activities, how similar it is to cities they liked, and the budget. A correction stops all-round cities from winning every list, and a cap of two cities per country keeps the list varied.
-9. **Evaluate and tune.** The recommender is checked with test personas and every possible quiz answer, compared with two simple baselines, and scored against a hand-labelled set of 36 cities. The main constants were chosen with sweeps and decision rules fixed in advance.
+1. **Find cities and their guides.** Every GeoNames city with at least 15,000 people is matched to its Wikivoyage guide through the MediaWiki API. Matching by name alone produced errors (a Bulgarian town matched to the US state of Montana), so every match is verified by comparing coordinates, leaving 7,997 cities.
+2. **Keep the cities travellers know.** Population turned out to pick the wrong cities: the first version, built on it, recommended towns few travellers have heard of and left out Venice and Dubrovnik. Cities are now ranked by how often their guide was read over 24 months, and the top 1,000 are kept, with at most 40 per country so the English-speaking countries that dominate the readership don't take over.
+3. **Clean the text.** Only sections that describe a city's character (See, Do, Eat, Drink and similar) are kept, since logistics like airports and hotels make every city look alike. The median guide has 3,230 words.
+4. **Embed each city.** Each guide is split into chunks, embedded with a sentence-transformer, and averaged per section and then per city, so long restaurant lists don't dominate the profile. These embeddings measure how similar two cities are.
+5. **Tag activities with zero-shot classification.** A natural language inference model scores twelve activities (beaches, museums, hiking, nightlife and more) from the text, without any labelled data. It beat a cheaper embedding-based baseline, which favoured single-theme towns and ranked inland cities high for beaches.
+6. **Make tags relative.** With fixed thresholds, 86% of cities were tagged "food", because every guide has an Eat section. A city now gets a tag only when it's in the top 30% of cities for that activity.
+7. **Estimate budget.** The same model reads price mentions. It recognises cheap cities well but can't rank expensive ones, since guides describe prices relative to their region, so budget is only used as a small tie-breaker.
+8. **Turn a quiz into preferences.** A continent question, six questions about one day of a trip with four options each, and a budget question produce a weight for every activity.
+9. **Recommend.** Each city is scored by how well it matches the user's activities, how similar it is to cities they liked, and the budget. A correction stops all-round cities from winning every list, a cap of two cities per country keeps the list varied, and cities outside the chosen continent are removed after scoring.
+10. **Evaluate and tune.** The recommender is checked with test personas and a sample of 512 quiz answers, compared with two simple baselines, and scored against a hand-labelled set of [TBD] cities. The main constants were chosen with sweeps and decision rules fixed in advance.
 
 ## Example
 
 A user whose quiz answers lean towards culture and nature, on a budget, gets:
 
 ```
-      title country_code                                     reason
-João Pessoa           BR  architecture, history, nature, affordable
-      Sheki           AZ  history, architecture, nature, affordable
-       Cali           CO  architecture, history, nature, affordable
-  Charleroi           BE architecture, history, museums, affordable
-     Brașov           RO  nature, history, architecture, affordable
+[TBD: first five rows of the first list from content_based.py]
 ```
 
-After liking Da Nang and disliking Sydney, Huế, Vietnam's historic imperial city 100 km from Da Nang, moves up to second place:
+With the same answers and Europe as the continent:
 
 ```
-      title country_code                                                         reason
-      Sheki           AZ  history, architecture, nature, similar to Da Nang, affordable
-        Hue           VN history, architecture, museums, similar to Da Nang, affordable
-       Cali           CO                      architecture, history, nature, affordable
-João Pessoa           BR                      architecture, history, nature, affordable
-     Brașov           RO                      nature, history, architecture, affordable
+[TBD: first five rows of the Europe-only list]
+```
+
+After liking Da Nang and disliking Sydney:
+
+```
+[TBD: first five rows after feedback]
 ```
 
 ## Key results
 
-- **Against simple baselines:** recommending the largest cities gives everyone the same list, and its matches are no better than random cities. Ranking cities by how many of the user's tags they have is a strong baseline, but on hand-labelled cities, the recommender's own picks fit users better (0.59 vs 0.50), on a small sample of about 16 cities each.
-- **Tag accuracy:** against hand labels, tags are right 68% of the time, against 53% by guessing. They work well for concrete features (beaches, hiking, nature, festivals) and are close to random for food, shopping, history and relaxation, which every Wikivoyage guide covers by template.
-- **Coverage:** across all quiz answers, the recommender can suggest 236 different cities, twice as many as before the all-rounder correction, for a 3% loss in relevance. The most common city now appears in 42% of lists instead of 78%.
-- **Feedback:** one like keeps 83% of the list and changes the rest, so a single click refines the list without replacing it.
-- **Similarity:** text embeddings capture something the quiz can't, but they group cities by language. Liking Santa Cruz de Tenerife, in Spain, returned only Latin American cities.
+- **Against simple baselines:** recommending the largest cities gives everyone the same list, and its matches are no better than random cities. Ranking cities by how many of the user's tags they have is a strong baseline, but on hand-labelled cities, the recommender's own picks fit users [TBD: better or worse] ([TBD] vs [TBD]).
+- **Tag accuracy:** against hand labels, tags are right [TBD]% of the time, against [TBD]% by guessing. [TBD: which labels work and which don't]
+- **Coverage:** across the sampled quiz answers, the recommender suggests [TBD] different cities, and the most common city appears in [TBD]% of lists.
+- **Feedback:** one like keeps [TBD]% of the list and changes the rest, so a single click refines the list without replacing it.
+- **Similarity:** text embeddings capture something the quiz can't, but they group cities by language: in the first version, liking Santa Cruz de Tenerife, in Spain, returned only Latin American cities.
 
 ![AUC of each activity label against hand labels](docs/figures/tag_auc.png)
 
 ## Limitations
 
-- Four of the twelve activity labels (food, shopping, history, relaxation) barely rank cities better than chance.
-- Budget estimates have no global scale: Sydney scores as cheaper than most cities.
-- One enthusiastic paragraph can max out a tag: Kolding, in flat Denmark, ranks first for hiking.
-- Wikivoyage moves the content of its biggest cities to district pages, so Rome ranks low for history.
+- [TBD: number] of the twelve activity labels barely rank cities better than chance, mostly the ones every guide covers by template (food, shopping, history, relaxation in the first version).
+- Budget estimates have no global scale, since guides describe prices relative to their own region.
+- One enthusiastic paragraph can max out a tag. [TBD: an example from the new catalogue]
+- Wikivoyage moves the content of its biggest cities to district pages, so some of the most famous cities rank low for what they're known for.
+- The catalogue reflects what English-language readers look up. The cap of 40 per country limits this, but doesn't remove it.
+- With a continent filter and two cities per country, smaller continents run out before 30 cities.
 
 The full list, along with every design decision and the evaluation tables, is in [docs/design.md](docs/design.md).
 
@@ -96,6 +101,8 @@ unzip data/raw/cities15000.zip -d data/raw
 curl -o data/raw/countryInfo.txt https://download.geonames.org/export/dump/countryInfo.txt
 ```
 
+The JavaScript parity test needs [Node.js](https://nodejs.org/) (on macOS: `brew install node`).
+
 ## Running the pipeline
 
 Run from the repository root, in order:
@@ -103,15 +110,30 @@ Run from the repository root, in order:
 ```bash
 python -m travel_recsys.data.d01cities
 python -m travel_recsys.data.d02wikivoyage
-python -m travel_recsys.data.d03clean_text
+python -m travel_recsys.data.d03pageviews
+python -m travel_recsys.data.d04catalogue
+python -m travel_recsys.data.d05fetch_text
+python -m travel_recsys.data.d06clean_text
 python -m travel_recsys.features.f04embeddings
 caffeinate -i python -m travel_recsys.features.f050tags
 python -m travel_recsys.features.f052relative_tags
-python -m travel_recsys.features.f053budget
+caffeinate -i python -m travel_recsys.features.f053budget
 python -m travel_recsys.models.content_based
 ```
 
-The tagging step is by far the slowest: about 7 hours with the large model on a MacBook. It saves progress in blocks, so an interrupted run resumes where it stopped. `caffeinate -i` keeps the Mac awake while it runs. The evaluation scripts are listed in the [design document](docs/design.md#reproducing-the-evaluation).
+Most steps take minutes. Page views take about 40 minutes, since the API is called once per city. Tagging is the slowest, at about 5 hours with the large model on a MacBook, followed by budget scoring at about an hour. The evaluation scripts are listed in the [design document](docs/design.md#reproducing-the-evaluation).
+
+## Web demo
+
+To rebuild and check the demo after a change to the model:
+
+```bash
+python -m travel_recsys.models.export_demo
+node --test tests/js/parity.test.mjs
+python -m http.server 8000 -d docs
+```
+
+The export writes the city data and embeddings to `docs/data/`, plus 30 random test users with the Python recommender's answers. The parity test runs the same users through the JavaScript and checks that every city, its rank, its score and its reason match. The last command serves the quiz at `localhost:8000`.
 
 ## Tests
 
@@ -119,30 +141,32 @@ The tagging step is by far the slowest: about 7 hours with the large model on a 
 pip install -r requirements-dev.txt
 python -m pytest
 ruff check .
+node --test tests/js/parity.test.mjs
 ```
 
-23 tests cover the scoring, the diversity cap, the explanations and the evaluation maths. Each one uses a small hand-made table, so they run in seconds without the data. The tests and the ruff linter also run automatically on every push through GitHub Actions.
+30 Python tests cover the scoring, the continent filter, the diversity cap, the explanations, the quiz and the evaluation maths. Each one uses a small hand-made table, so they run in under a second without the data. The parity test checks the browser version against the Python one. All of them, plus the ruff linter, run automatically on every push through GitHub Actions.
 
 ## Project structure
 
 ```
 src/travel_recsys/
-├── data/         collecting and cleaning data
-├── features/     embeddings and tags
-├── models/       quiz and content-based
-└── evaluation/   metrics, test personas, tuning, baselines, hand labels and figures
+├── data/         collecting cities, page views and guide text
+├── features/     embeddings, tags and budget
+├── models/       quiz, recommender and demo export
+└── evaluation/   test personas, tuning, baselines, hand labels and figures
 data/gold/        hand-labelled cities
-docs/             design decisions, evaluation and figures
+docs/             web demo, design document and figures
 scripts/          checks for individual steps
-tests/            unit tests
+tests/            unit tests and the JavaScript parity test
 ```
 
 ## Next steps
 
-- A web version of the quiz
 - Better tags for the labels every guide covers by template, measured against the hand labels
+- Fetching Wikivoyage district pages for the largest cities
 
 ## Data sources and licenses
 
 - City and country data from [GeoNames](https://www.geonames.org/), licensed under CC BY 4.0.
 - Destination text from [Wikivoyage](https://en.wikivoyage.org/), licensed under CC BY-SA.
+- Page views from the [Wikimedia Pageviews API](https://wikitech.wikimedia.org/wiki/Analytics/AQS/Pageviews), released under CC0.
