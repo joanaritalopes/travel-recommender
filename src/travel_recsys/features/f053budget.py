@@ -4,9 +4,10 @@ from transformers import pipeline
 
 from travel_recsys.config import ARTIFACTS, DATA_PROCESSED, MODEL_NAME, budget_output_path, model_short_name
 from travel_recsys.features.f04embeddings import chunk, pick_device
-from travel_recsys.features.f050tags import BLOCK_SIZE, CHECKPOINT_DIR, MAX_CHUNKS_PER_SECTION
+from travel_recsys.features.f050tags import BLOCK_SIZE, CHECKPOINT_DIR
 
 BUDGET_SECTIONS = ["understand", "eat", "drink", "sleep"]
+MAX_CHUNKS_PER_SECTION = 2
 BUDGET_HYPOTHESES = {
     "visiting": ("Visiting this place is {}.", ["affordable", "expensive"]),
     "prices": ("Prices here are {}.", ["low", "high"]),

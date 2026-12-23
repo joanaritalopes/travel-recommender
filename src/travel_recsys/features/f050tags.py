@@ -8,8 +8,8 @@ from travel_recsys.features.f04embeddings import chunk, pick_device
 ACTIVITY_SECTIONS = ["intro", "understand", "see", "do", "eat", "drink", "buy"]
 ACTIVITY_TEMPLATE = "This place is good for {}."
 
-# 7 sections x 2 chunks = at most 14 chunks per city; 3 would help long articles but at much higher cost
-MAX_CHUNKS_PER_SECTION = 2
+SCORED_CHUNKS_PER_SECTION = 3
+CHUNKS_USED = 3
 TAG_THRESHOLD = 0.75
 MAX_TAGS = 5
 
@@ -33,16 +33,16 @@ def chunk_output_path():
 
 
 def score_block(classifier, records, offset) -> pd.DataFrame:
-    """Score every chunk of one block of cities: one row per chunk, with the city's position and section."""
+    """Score every chunk of one block of cities: one row per chunk, with its city, section and position."""
     rows = [
-        (offset + i, section, piece)
+        (offset + i, section, position, piece)
         for i, record in enumerate(records)
         for section in ACTIVITY_SECTIONS
-        for piece in chunk(record[section])[:MAX_CHUNKS_PER_SECTION]
+        for position, piece in enumerate(chunk(record[section])[:SCORED_CHUNKS_PER_SECTION])
     ]
-    table = pd.DataFrame(rows, columns=["city", "section", "text"])
+    table = pd.DataFrame(rows, columns=["city", "section", "position", "text"])
     if table.empty:
-        return pd.DataFrame(columns=["city", "section", *ACTIVITY_LABELS])
+        return pd.DataFrame(columns=["city", "section", "position", *ACTIVITY_LABELS])
 
     results = classifier(
         table["text"].tolist(),
@@ -57,12 +57,12 @@ def score_block(classifier, records, offset) -> pd.DataFrame:
         [[dict(zip(r["labels"], r["scores"]))[label] for label in ACTIVITY_LABELS] for r in results],
         columns=ACTIVITY_LABELS,
     )
-    return pd.concat([table[["city", "section"]], scores], axis=1)
+    return pd.concat([table[["city", "section", "position"]], scores], axis=1)
 
 
 def chunk_scores(classifier, df) -> pd.DataFrame:
     """Score every chunk of every city block by block, saving each block so an interrupted run can resume."""
-    checkpoint_dir = CHECKPOINT_DIR / f"{model_short_name()}_activity_chunks"
+    checkpoint_dir = CHECKPOINT_DIR / f"{model_short_name()}_activity_chunks{SCORED_CHUNKS_PER_SECTION}"
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     records = df.to_dict("records")
 
@@ -79,9 +79,9 @@ def chunk_scores(classifier, df) -> pd.DataFrame:
     return pd.concat(blocks, ignore_index=True)
 
 
-def aggregate(chunks, n_cities, method=AGGREGATION) -> pd.DataFrame:
-    """One score per city and label from its chunk scores, using the given method."""
-    grouped = chunks.groupby("city")[ACTIVITY_LABELS]
+def aggregate(chunks, n_cities, method=AGGREGATION, chunks_used=CHUNKS_USED) -> pd.DataFrame:
+    """One score per city and label from the first chunks_used chunks of each section, using the given method."""
+    grouped = chunks[chunks["position"] < chunks_used].groupby("city")[ACTIVITY_LABELS]
     if method == "max":
         scores = grouped.max()
     elif method == "top3_mean":
@@ -111,7 +111,10 @@ def main():
     result = pd.concat([df[["geonameid", "title"]], scores], axis=1)
     result["tags"] = scores.apply(top_tags, axis=1)
     result.to_csv(output_path(), index=False)
-    print(f"tagged {len(result)} cities from {len(chunks)} chunks ({AGGREGATION}), saved to {output_path()}")
+    print(
+        f"tagged {len(result)} cities from {len(chunks)} chunks "
+        f"({AGGREGATION}, {CHUNKS_USED} per section), saved to {output_path()}"
+    )
 
 
 if __name__ == "__main__":
