@@ -145,13 +145,17 @@ export function recommend(model, { weights, liked = [], disliked = [], budget = 
   const similarityPct = rankPct(raw);
   const similarity = matchScale(raw, activity);
   const bonus = model.cities.budget_bonus.map((b) => (budget === "affordable" ? b : 0));
-  const score = activity.map((a, i) => (1 - similarityWeight) * a + similarityWeight * similarity[i] + bonus[i]);
+  const popularity = model.cities.popularity.map((p) => model.settings.popularity_weight * p);
+  const factor = 10 ** model.settings.score_decimals;
+  const score = activity.map(
+    (a, i) => Math.round(((1 - similarityWeight) * a + similarityWeight * similarity[i] + bonus[i] + popularity[i]) * factor) / factor,
+  );
 
   const ranked = score
     .map((_, i) => i)
     .filter((i) => !judged.has(i))
     .filter((i) => !continent || model.cities.continent[i] === continent)
-    .sort((a, b) => score[b] - score[a]);
+    .sort((a, b) => score[b] - score[a] || a - b);
   const perCountry = new Map();
   const chosen = [];
   for (const i of ranked) {

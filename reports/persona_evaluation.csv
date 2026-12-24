@@ -1,21 +1,21 @@
 persona,scenario,source,liked,overlap_with_quiz,n_countries,n_continents,liked_continent_share,quiz_continent_share
-Slow Explorer,quiz,,,1.0,10,5,,
-Slow Explorer,like_top,text,Punta Cana,0.8,10,5,0.1,0.1
-Slow Explorer,like_top,tags,Punta Cana,0.9,10,4,0.0,0.1
-Slow Explorer,like_outside,text,Chengdu,0.9,10,5,0.5,0.4
-Slow Explorer,like_outside,tags,Chengdu,0.9,10,5,0.4,0.4
-Culture Hunter,quiz,,,1.0,9,3,,
-Culture Hunter,like_top,text,Prague,0.8,9,3,0.7,0.7
-Culture Hunter,like_top,tags,Prague,0.9,9,3,0.7,0.7
-Culture Hunter,like_outside,text,Florianopolis,0.9,9,3,0.0,0.0
-Culture Hunter,like_outside,tags,Florianopolis,0.9,10,3,0.0,0.0
+Slow Explorer,quiz,,,1.0,9,4,,
+Slow Explorer,like_top,text,Punta Cana,0.7,9,5,0.2,0.3
+Slow Explorer,like_top,tags,Punta Cana,0.8,10,4,0.2,0.3
+Slow Explorer,like_outside,text,Chengdu,0.9,9,4,0.5,0.5
+Slow Explorer,like_outside,tags,Chengdu,0.9,9,4,0.4,0.5
+Culture Hunter,quiz,,,1.0,7,3,,
+Culture Hunter,like_top,text,Prague,0.7,8,2,0.9,0.8
+Culture Hunter,like_top,tags,Prague,0.8,7,3,0.8,0.8
+Culture Hunter,like_outside,text,Florianopolis,0.8,8,2,0.0,0.0
+Culture Hunter,like_outside,tags,Florianopolis,0.8,8,2,0.0,0.0
 Trail Seeker,quiz,,,1.0,8,3,,
-Trail Seeker,like_top,text,El Nido,0.7,9,4,0.4,0.5
-Trail Seeker,like_top,tags,El Nido,0.9,8,3,0.4,0.5
-Trail Seeker,like_outside,text,Basel,0.8,9,4,0.2,0.2
-Trail Seeker,like_outside,tags,Basel,1.0,8,3,0.2,0.2
-City Buzz Seeker,quiz,,,1.0,8,2,,
-City Buzz Seeker,like_top,text,Fukuoka,0.8,7,2,0.8,0.8
-City Buzz Seeker,like_top,tags,Fukuoka,0.8,7,2,0.8,0.8
-City Buzz Seeker,like_outside,text,Ushuaia,0.8,7,3,0.0,0.0
-City Buzz Seeker,like_outside,tags,Ushuaia,0.9,7,2,0.0,0.0
+Trail Seeker,like_top,text,Palo Alto,0.6,9,4,0.2,0.3
+Trail Seeker,like_top,tags,Palo Alto,0.9,8,3,0.3,0.3
+Trail Seeker,like_outside,text,Basel,0.8,9,4,0.3,0.2
+Trail Seeker,like_outside,tags,Basel,0.9,8,3,0.2,0.2
+City Buzz Seeker,quiz,,,1.0,8,3,,
+City Buzz Seeker,like_top,text,Fukuoka,0.8,8,2,0.8,0.7
+City Buzz Seeker,like_top,tags,Fukuoka,0.9,8,3,0.7,0.7
+City Buzz Seeker,like_outside,text,Ushuaia,0.9,8,4,0.0,0.0
+City Buzz Seeker,like_outside,tags,Ushuaia,0.9,8,3,0.0,0.0

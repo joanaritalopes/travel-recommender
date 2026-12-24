@@ -8,6 +8,7 @@ from travel_recsys.evaluation.tuning import all_quiz_weights, load_population
 from travel_recsys.models.content_based import (
     GENERALITY_WEIGHT,
     MAX_PER_COUNTRY,
+    POPULARITY_WEIGHT,
     TOP_K,
     activity_score,
     diversify,
@@ -38,15 +39,18 @@ def top_by(cities, scores, population) -> pd.DataFrame:
     return diversify(ranked, TOP_K, MAX_PER_COUNTRY)
 
 
-def method_lists(cities, embeddings, population, tags, weights, 
-                generality_weight=GENERALITY_WEIGHT,) -> dict[str, list[str]]:
+def method_lists(
+    cities, embeddings, population, tags, weights,
+    generality_weight=GENERALITY_WEIGHT, popularity_weight=POPULARITY_WEIGHT,
+) -> dict[str, list[str]]:
     """The ten cities each method recommends for one set of quiz weights."""
     no_preference = pd.Series(0.0, index=cities.index)
     return {
         "popularity": top_by(cities, no_preference, population)["title"].tolist(),
         "tag_count": top_by(cities, tag_share(tags, weights), population)["title"].tolist(),
         "recommender": recommend(
-            cities, embeddings, activity_weights=weights, generality_weight=generality_weight,
+            cities, embeddings, activity_weights=weights,
+            generality_weight=generality_weight, popularity_weight=popularity_weight,
         )["title"].tolist(),
     }
 

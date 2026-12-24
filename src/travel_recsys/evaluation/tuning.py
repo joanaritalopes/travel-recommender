@@ -13,11 +13,20 @@ from travel_recsys.evaluation.personas import (
     persona_weights,
     top_city,
 )
-from travel_recsys.models.content_based import TOP_K, activity_score, load_city_data, recommend
+from travel_recsys.models.content_based import (
+    GENERALITY_WEIGHT,
+    POPULARITY_WEIGHT,
+    TOP_K,
+    activity_score,
+    load_city_data,
+    recommend,
+)
 from travel_recsys.models.quizz import answers_to_weights, load_quiz
 
 GENERALITY_WEIGHTS = [0.0, 0.25, 0.5, 0.75, 1.0]
 FEEDBACK_PRIORS = [6, 12, 24, 48]
+POPULARITY_WEIGHTS = [0.0, 0.05, 0.1, 0.2, 0.3]
+MIN_DISTINCT_CITIES = 300
 BUDGETS = ["any", "affordable"]
 N_QUIZ_SAMPLE = 512
 SEED = 42
@@ -40,30 +49,38 @@ def load_population(cities) -> pd.Series:
     return pd.Series(merged["population"].to_numpy(), index=cities["title"])
 
 
-def coverage_row(cities, embeddings, population, group, weight_sets, budgets, generality_weight) -> dict:
-    """Coverage, relevance and typical city size of the first lists for one group of users."""
+def coverage_row(
+    cities, embeddings, population, group, weight_sets, budgets, generality_weight,
+    popularity_weight=POPULARITY_WEIGHT,
+) -> dict:
+    """Coverage, relevance, typical city size and fame of the first lists for one group of users."""
+    popularity = cities.set_index("title")["popularity"]
     counts = Counter()
-    matches, populations = [], []
+    matches, populations, fame = [], [], []
     for weights in weight_sets:
         match = activity_score(cities, weights, generality_weight=0.0)
         for budget in budgets:
             top = recommend(
                 cities, embeddings,
-                activity_weights=weights, budget=budget, generality_weight=generality_weight,
+                activity_weights=weights, budget=budget,
+                generality_weight=generality_weight, popularity_weight=popularity_weight,
             )
             counts.update(top["title"])
             matches.append(match[cities["title"].isin(top["title"])].mean())
             populations.extend(population.loc[top["title"]].tolist())
+            fame.extend(popularity.loc[top["title"]].tolist())
 
     leader, leader_count = counts.most_common(1)[0]
     return {
         "group": group,
         "generality_weight": generality_weight,
+        "popularity_weight": popularity_weight,
         "distinct_cities": len(counts),
         "most_common_city": leader,
         "most_common_share": leader_count / (len(weight_sets) * len(budgets)),
         "mean_match": np.mean(matches),
         "median_population": np.median(populations),
+        "mean_popularity": np.mean(fame),
     }
 
 
@@ -98,8 +115,9 @@ def main():
     cities, embeddings = load_city_data()
     population = load_population(cities)
     continents = load_continents()
+    quiz_weights = all_quiz_weights(load_quiz())
     groups = {
-        "quiz": (all_quiz_weights(load_quiz()), BUDGETS),
+        "quiz": (quiz_weights, BUDGETS),
         "personas": ([persona_weights(labels) for labels in PERSONAS.values()], ["any"]),
     }
 
@@ -115,14 +133,27 @@ def main():
         [feedback_row(cities, embeddings, continents, prior) for prior in FEEDBACK_PRIORS]
     )
 
+    popularity = pd.DataFrame([
+        coverage_row(cities, embeddings, population, "quiz", quiz_weights, BUDGETS, GENERALITY_WEIGHT, weight)
+        for weight in POPULARITY_WEIGHTS
+    ])
+    popularity["match_change"] = popularity["mean_match"] / popularity["mean_match"].iloc[0] - 1
+
     REPORTS.mkdir(parents=True, exist_ok=True)
     generality.to_csv(REPORTS / "tuning_generality.csv", index=False)
     feedback.to_csv(REPORTS / "tuning_feedback.csv", index=False)
+    popularity.to_csv(REPORTS / "tuning_popularity.csv", index=False)
 
-    print(f"median population of all cities: {population.median():,.0f}\n")
-    print(generality.round(3).to_string(index=False))
+    print(f"median population of all cities: {population.median():,.0f}")
+    print(f"generality sweep with popularity weight {POPULARITY_WEIGHT}:\n")
+    print(generality.drop(columns=["popularity_weight", "mean_popularity"]).round(3).to_string(index=False))
     print()
     print(feedback.round(3).to_string(index=False))
+    print(
+        f"\npopularity bonus (quiz users, generality weight {GENERALITY_WEIGHT}; "
+        f"needs {MIN_DISTINCT_CITIES}+ cities):"
+    )
+    print(popularity.drop(columns=["group", "generality_weight"]).round(3).to_string(index=False))
 
 
 if __name__ == "__main__":

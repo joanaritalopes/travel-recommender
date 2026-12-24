@@ -13,6 +13,7 @@ from travel_recsys.models.content_based import (
     general_level,
     load_continents,
     match_scale,
+    popularity_bonus,
     recommend,
 )
 
@@ -106,6 +107,10 @@ def test_budget_rejects_unknown_values():
         budget_adjustment(make_cities([{}]), "luxury")
 
 
+def test_popularity_bonus_is_zero_when_switched_off():
+    assert (popularity_bonus(make_cities([{}, {}]), popularity_weight=0.0) == 0).all()
+
+
 def test_explain_lists_strongest_matches_first_and_at_most_three():
     row = pd.Series({
         "beaches_pct": 0.9, "museums_pct": 0.95, "hiking_pct": 0.8,
@@ -142,6 +147,7 @@ def continent_cities():
         "title": ["Lisbon", "Istanbul", "Kyoto"],
         "country_code": ["PT", "TR", "JP"],
         "continent": ["EU", "EU", "AS"],
+        "popularity": [0.5, 0.5, 0.5],
     })
     for label in ACTIVITY_LABELS:
         cities[f"{label}_pct"] = 0.5
@@ -163,3 +169,11 @@ def test_recommend_without_continent_keeps_every_city():
 def test_recommend_rejects_unknown_continents():
     with pytest.raises(ValueError, match="no cities on continent"):
         recommend(continent_cities(), np.eye(3), activity_weights={"history": 1.0}, continent="AN")
+
+
+def test_popularity_breaks_a_tie_towards_the_better_known_city():
+    cities = continent_cities()
+    cities["history_pct"] = [0.9, 0.9, 0.5]
+    cities["popularity"] = [0.2, 0.9, 0.5]
+    top = recommend(cities, np.eye(3), activity_weights={"history": 1.0}, popularity_weight=0.1)
+    assert top["title"].iloc[0] == "Istanbul"

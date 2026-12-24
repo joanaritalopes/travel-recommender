@@ -15,10 +15,10 @@ The project went through two versions. The first chose 1,608 cities by populatio
 | 5 | `data/d05fetch_text.py` | `catalogue.csv` | `data/raw/wikivoyage_pages.jsonl` |
 | 6 | `data/d06clean_text.py` | `wikivoyage_pages.jsonl` | `data/processed/city_texts.jsonl` |
 | 7 | `features/f04embeddings.py` | `city_texts.jsonl` | `artifacts/city_embeddings.npy`, `artifacts/city_index.csv` |
-| 8a | `features/f050tags.py` | `city_texts.jsonl` | `artifacts/city_tags_<model>.csv` |
+| 8a | `features/f050tags.py` | `city_texts.jsonl` | `artifacts/chunk_scores_<model>.csv`, `artifacts/city_tags_<model>.csv` |
 | 8b | `features/f051tags_embedding.py` | `city_embeddings.npy`, `city_index.csv` | `artifacts/city_tags_embedding.csv` |
 | 8c | `evaluation/label_correlation.py` | `city_tags_<model>.csv` | `reports/label_correlations_<model>.csv` |
-| 8d | `features/f052relative_tags.py` | `city_tags_<model>.csv` | `artifacts/city_tags_relative_<model>.csv` |
+| 8d | `features/f052relative_tags.py` | `city_tags_<model>.csv`, `chunk_scores_<model>.csv` | `artifacts/city_tags_relative_<model>.csv` |
 | 8e | `features/f053budget.py` | `city_texts.jsonl` | `artifacts/city_budget_<model>.csv`, `artifacts/budget_chunks_<hypothesis>_<model>.csv` |
 | 8f | `evaluation/budget_quality.py` | `city_budget_<model>.csv` | printed checks |
 | 9 | `evaluation/compare_tagging.py` | `city_tags_<model>.csv`, `city_tags_embedding.csv` | `reports/tagging_comparison_<model>.csv` |
@@ -27,7 +27,8 @@ The project went through two versions. The first chose 1,608 cities by populatio
 | 12 | `evaluation/tuning.py` | recommender, quiz, `selected_cities.csv` | `reports/tuning_generality.csv`, `reports/tuning_feedback.csv` |
 | 13 | `evaluation/baseline.py` | recommender, `selected_cities.csv` | `reports/baseline_comparison.csv` |
 | 14 | `evaluation/gold_sample.py` | recommender, baselines | `data/gold/gold_labels.csv`, `data/gold/gold_groups.csv` |
-| 15 | `evaluation/gold_eval.py` | `gold_labels.csv`, relative tags, recommender | `reports/gold_tag_accuracy.csv`, `reports/gold_method_comparison.csv` |
+| 15a | `evaluation/gold_eval.py` | `gold_labels.csv`, relative tags, recommender | `reports/gold_tag_accuracy.csv`, `reports/gold_method_comparison.csv` |
+| 15b | `evaluation/compare_aggregation.py` | `chunk_scores_<model>.csv`, `gold_labels.csv` | `reports/aggregation_comparison.csv` |
 | 16 | `evaluation/figures.py` | `tuning_generality.csv`, `gold_tag_accuracy.csv`, embeddings | `docs/figures/*.png` |
 | 17 | `models/export_demo.py` | recommender, quiz | `docs/data/cities.json`, `docs/data/embeddings.bin`, `tests/js/reference_cases.json` |
 
@@ -53,7 +54,7 @@ Page views measure attention, not tourism. A city's guide can be read by people 
 ### Collecting data through an API, not scraping
 Article text comes from the MediaWiki API as structured JSON, and page views from the Wikimedia Pageviews REST API. Page metadata is requested in batches of 50 titles, while full text and page views are fetched per page. Requests identify the project with a `User-Agent` header and pause between calls, following Wikimedia's API guidelines. A rate-limited request is retried once, and a page with no recorded views counts as zero.
 
-Matching by name alone produced wrong matches, such as a Bulgarian town matched to the Wikivoyage page for the US state of Montana, and city names redirecting to regional articles. Each match is therefore verified by comparing the Wikivoyage page's coordinates with the GeoNames city's coordinates using the haversine distance. Pages with no coordinates, or more than 55 km from their city, are rejected. When several cities share a page name, the closest one is kept, leaving 7,997 verified cities. Guide text is only downloaded for the 1,000 cities in the catalogue, which keeps that step to about ten minutes.
+Matching by name alone produced wrong matches, such as a Bulgarian town matched to the Wikivoyage page for the US state of Montana, and city names redirecting to regional articles. Each match is therefore verified by comparing the Wikivoyage page's coordinates with the GeoNames city's coordinates using the haversine distance. Pages with no coordinates, or more than 55 km from their city, are rejected. When several cities share a page name, the closest one is kept, leaving 7,997 verified cities. Guide text is only downloaded for the 1,000 cities in the catalogue, which keeps that step to about ten minutes. Page titles follow Wikivoyage, not GeoNames, so Cusco appears as "Cuzco".
 
 ### Section selection as feature selection on text
 Wikivoyage city articles mix two kinds of content: sections describing a city's character (Understand, See, Do, Buy, Eat, Drink) and sections about logistics (Get in, Get around, Sleep, Stay safe, Connect). Every city has an airport, hotels and safety advice, so logistics text makes cities look more similar to each other in embedding space, which is the opposite of what a recommender needs. Only the character sections and the introduction are kept. Sections are stored separately, so later steps can use them individually, for example tagging activities from See and Do. Articles with fewer than 300 words after cleaning are dropped, since that is too little text to describe a city. In the first version this removed many small towns. In the catalogue, no city falls below it: famous cities have long guides, with a median of 3,230 words, twice the first version's 1,560.
@@ -63,29 +64,43 @@ The Sleep section is kept as a separate column, used only to estimate how afford
 ## Features
 
 ### Section-balanced embeddings for long texts
-City profiles are embedded with `all-MiniLM-L6-v2`, a compact sentence-transformer that runs on a laptop. The model reads at most 256 tokens, while the median city text is over 3,000 words, so embedding the full text directly would only capture its opening. Each section is split into 150-word chunks, every chunk is embedded, chunks are averaged into section vectors, and section vectors are averaged into one city vector. Averaging per section first gives every section an equal say: otherwise long sections, such as Eat pages listing dozens of restaurants, would dominate a city's profile. City vectors are normalized to unit length, so cosine similarity reduces to a dot product. The result is 1,000 vectors of 384 dimensions, built from about [TBD] chunks.
+City profiles are embedded with `all-MiniLM-L6-v2`, a compact sentence-transformer that runs on a laptop. The model reads at most 256 tokens, while the median city text is over 3,000 words, so embedding the full text directly would only capture its opening. Each section is split into 150-word chunks, every chunk is embedded, chunks are averaged into section vectors, and section vectors are averaged into one city vector. Averaging per section first gives every section an equal say: otherwise long sections, such as Eat pages listing dozens of restaurants, would dominate a city's profile. City vectors are normalized to unit length, so cosine similarity reduces to a dot product. The result is 1,000 vectors of 384 dimensions, built from about 30,000 chunks.
 
 ### Activity tags with zero-shot classification
-Tags are assigned with a zero-shot natural language inference model (`deberta-v3-large-zeroshot-v2.0`), which scores how strongly a text implies a hypothesis such as "This place is good for beaches." This needs no labelled training data. Activity labels are scored independently, since a city can suit several activities, and each label takes its highest score across a city's text chunks: one clear paragraph about beaches is enough evidence. To keep run time manageable on a laptop, at most two chunks per section are scored, which takes about 5 hours for 1,000 cities. All raw scores are saved, so tag thresholds can be tuned without rerunning the model. The model name, the labels and the shared settings live in `config.py`, so the recommender, the tests and the web export never need to load PyTorch.
+Tags are assigned with a zero-shot natural language inference model (`deberta-v3-large-zeroshot-v2.0`), which scores how strongly a text implies a hypothesis such as "This place is good for beaches." This needs no labelled training data. Activity labels are scored independently, since a city can suit several activities. Each label's city score is the average of its three highest scores across the city's chunks, so a city needs several strong paragraphs about an activity, not one (see [Combining chunk scores](#combining-chunk-scores-measured-against-hand-labels)). To keep run time manageable on a laptop, only the first chunks of each section are read: the model scores three per section, about 15,600 chunks in 7.5 hours, and the recommender uses the first two, which the comparison found to be as good as three. The score of every chunk is saved, so thresholds and the way chunks are combined can change without rerunning the model. The model name, the labels and the shared settings live in `config.py`, so the recommender, the tests and the web export never need to load PyTorch.
 
-To check that the labels capture distinct information, activity scores are compared with Spearman rank correlation. [TBD: highest pair and value on the 1,000 cities; in the first version no pair exceeded 0.51 (hiking and nature)], so all twelve labels were kept. [TBD: the strongest groups, such as culture, outdoors and lively cities]. The full matrix is in [`reports/label_correlations_deberta-v3-large-zeroshot-v2.0.csv`](../reports/label_correlations_deberta-v3-large-zeroshot-v2.0.csv).
+To check that the labels capture distinct information, activity scores are compared with Spearman rank correlation. No pair of labels exceeded 0.54 (history and architecture), so all twelve labels were kept. The strongest correlations form sensible groups: culture (history and architecture 0.54, museums and history 0.47, architecture and art 0.39), outdoors (hiking and nature 0.52, beaches and nature 0.37), and nature and relaxation (0.40), since a lake or a park suits both. Lively cities form a weaker group than in the first version (nightlife and shopping 0.31, down from 0.40), probably because almost every famous city has a full Drink and Buy section. The full matrix is in [`reports/label_correlations_deberta-v3-large-zeroshot-v2.0.csv`](../reports/label_correlations_deberta-v3-large-zeroshot-v2.0.csv).
 
 ### Baseline: embedding similarity for tagging
-As a baseline, the same labels are scored by cosine similarity between each label sentence and each city's embedding, using the same template and embedding model, so only the method differs. It is far cheaper, since city embeddings already exist. Because a city's embedding averages all its sections, cities focused on one theme score higher on it than multi-faceted cities, so small beach towns outrank major cities that also have excellent beaches. The zero-shot method takes the strongest chunk instead of the average and should not have this weakness.
+As a baseline, the same labels are scored by cosine similarity between each label sentence and each city's embedding, using the same template and embedding model, so only the method differs. It is far cheaper, since city embeddings already exist. Because a city's embedding averages all its sections, cities focused on one theme score higher on it than multi-faceted cities, so small beach towns outrank major cities that also have excellent beaches. The zero-shot method combines a city's strongest chunks rather than averaging all of them, and should not have this weakness.
 
-In the first version, the two methods were compared across all 1,608 cities. Their scores correlated only moderately (Spearman 0.25 to 0.54 per label), and at the top they almost never agreed: for most labels, none of the 20 highest-ranked cities was shared. Reviewing the largest disagreements showed why. Zero-shot ranked multi-faceted cities highly where they genuinely suit an activity, such as Chicago and Ohrid for beaches or Edinburgh for art, which the embedding method dilutes by averaging. The embedding method, in turn, ranked some cities near the top for almost every label, including inland cities for beaches, a sign of hubness: generic guides produce vectors close to every label prompt. [TBD: whether the comparison on the 1,000 cities confirms this.] Zero-shot classification is therefore used for tags, while embeddings are used for what they do well, measuring similarity between cities.
+In the first version, the two methods were compared across all 1,608 cities. Their scores correlated only moderately (Spearman 0.25 to 0.54 per label), and at the top they almost never agreed: for most labels, none of the 20 highest-ranked cities was shared. Reviewing the largest disagreements showed why. Zero-shot ranked multi-faceted cities highly where they genuinely suit an activity, such as Chicago and Ohrid for beaches or Edinburgh for art, which the embedding method dilutes by averaging. The embedding method, in turn, ranked some cities near the top for almost every label, including inland cities for beaches, a sign of hubness: generic guides produce vectors close to every label prompt. On the 1,000 cities, the comparison confirms this: Spearman correlations of 0.24 to 0.59 per label, and at most 3 of the 20 top cities shared. Zero-shot finds lake beaches (Chicago, Toronto, Ohrid), Prague for art and Sukhothai and Gyeongju for history, while the embedding method ranks cities without beaches, such as Hanoi and Bamako, near the top for beaches, and Timbuktu near the top for hiking, nature and food. Zero-shot classification is therefore used for tags, while embeddings are used for what they do well, measuring similarity between cities.
 
 ### Relative activity tags
-In the first version, a fixed threshold of 0.75 assigned three labels to most cities: food (86%), shopping (73%) and history (66%). The cause is Wikivoyage's structure rather than the cities: every guide has an Eat section, a Buy section and usually a History subsection, and since each label takes its strongest chunk, those sections almost always produce a high score. A tag that nearly every city has cannot help a user choose.
+In the first version, a fixed threshold of 0.75 assigned three labels to most cities: food (86%), shopping (73%) and history (66%). The cause is Wikivoyage's structure rather than the cities: every guide has an Eat section, a Buy section and usually a History subsection, and since each label took its strongest chunk, those sections almost always produced a high score. A tag that nearly every city has cannot help a user choose.
 
-Tags are therefore assigned relative to other cities: a city gets a label when it is in the top 30% of cities for that label and its score is at least 0.75. Percentile ranks make every label comparable regardless of how its scores are distributed, and the absolute floor prevents labels that are already rare, such as beaches, from being filled up with weak matches. Each label covers at most 30% of cities. A share of 30% was chosen over 25% because it left fewer cities without tags while keeping tags distinctive.
+Tags are therefore assigned relative to other cities: a city gets a label when it is in the top 30% of cities for that label by its combined score, and its single strongest chunk scores at least 0.75. The percentile decides how much a city stands out, and the floor keeps its original meaning: at least one paragraph clearly suggests the activity, which prevents labels that are already rare, such as beaches, from being filled up with weak matches. Applying the floor to the combined score instead cut hiking to 1% of cities and left 301 without any tag, since an average of three paragraphs is almost always lower than the best one. Each label covers at most 30% of cities, the rare ones less (hiking 16%, nature 14%), and 82 cities have no tag. A share of 30% was chosen over 25% because it left fewer cities without tags while keeping tags distinctive.
+
+### Combining chunk scores: measured against hand labels
+Each label first took a city's strongest chunk: one clear paragraph was enough evidence. On a catalogue of famous cities, this saturated. 80% of cities scored at least 0.95 on food and 36% on history, because almost every guide has one strong paragraph about them, so the percentiles for those labels came down to differences of 0.01, and against the [hand labels](#accuracy-against-hand-labels) they ranked cities no better than chance (food 0.44, history 0.52). Kyoto, for example, fell outside the top 30% for history.
+
+Six versions were compared on the 39 gold cities: three ways of combining a city's chunk scores (the strongest chunk, the average of the three strongest, and the share of chunks scoring at least 0.9), each on the first two and the first three chunks of every section. All six come from one run of the model, since every chunk's score and position are saved, and combining the first two chunks with the strongest-chunk method reproduced the original scores to within 0.014. The decision rule was fixed before seeing the results: adopt the version with the best average AUC only if it beats the strongest chunk by at least 0.03, and prefer the simpler version when two are within 0.01.
+
+| Version | All | History | Food | Nightlife | Art | Beaches |
+|---|---|---|---|---|---|---|
+| Strongest chunk, 2 per section (before) | 0.67 | 0.52 | 0.44 | 0.58 | 0.68 | 0.96 |
+| **Average of the best 3, 2 per section** | **0.75** | **0.80** | **0.66** | **0.66** | **0.82** | **0.96** |
+| Average of the best 3, 3 per section | 0.75 | 0.86 | 0.56 | 0.67 | 0.77 | 0.95 |
+| Share of chunks at least 0.9, 2 per section | 0.64 | 0.77 | 0.61 | 0.59 | 0.69 | 0.78 |
+
+The average of the three strongest chunks raised the overall AUC from 0.67 to 0.75, fixing most of the template labels without hurting the concrete ones: a city now needs several strong paragraphs about an activity, not one. Kyoto rose to the 81st percentile for history and the 91st for architecture. A third chunk per section gave the same overall result, better for history but worse for food and art, so the cheaper version was kept. The share of strong chunks did worse than the baseline, since a share out of at most 14 chunks is too coarse, and it even weakened beaches, where one paragraph is genuine evidence. The 20 disagreement cities in the gold set were drawn using the strongest-chunk tags, so the gold set is not entirely neutral between versions, but the 19 famous cities are. The full table is in [`reports/aggregation_comparison.csv`](../reports/aggregation_comparison.csv).
 
 ### Budget estimation: what worked and what didn't
-Estimating how expensive a city is turned out to be the hardest part of tagging. The first attempt, averaging "affordable" vs "expensive" scores over all chunks, squeezed most large cities around 0.5, because most chunks say nothing about prices. Four variants were then compared on the first version: two hypotheses ("Visiting this place is affordable / expensive" and "Prices here are low / high"), each aggregated either over all chunks or over confident chunks only (scores below 0.3 or above 0.7). Hotel information from the Sleep section was added as a cost signal. Budget scoring now runs as its own step (`f053budget.py`), and the first attempt was removed from the tagging step.
+Estimating how expensive a city is turned out to be the hardest part of tagging. The first attempt, averaging "affordable" vs "expensive" scores over all chunks, squeezed most large cities around 0.5, because most chunks say nothing about prices. Four variants were then compared on the first version: two hypotheses ("Visiting this place is affordable / expensive" and "Prices here are low / high"), each aggregated either over all chunks or over confident chunks only (scores below 0.3 or above 0.7). Hotel information from the Sleep section was added as a cost signal. Budget scoring now runs as its own step (`f053budget.py`), on the first two chunks of the Understand, Eat, Drink and Sleep sections, and the first attempt was removed from the tagging step.
 
-Averaging confident chunks fixed the squeeze, and both hypotheses recognised cheap destinations: Hanoi scored 0.04 with either. They differed on expensive cities. The "visiting" hypothesis placed Oslo, Geneva, Zurich and Lisbon all between 0.44 and 0.53, so it could not tell expensive cities apart at all. The "prices" hypothesis was the only variant that moved on them (Oslo 0.69, Zurich 0.67), which is why the recommender uses it, but it still rated Lisbon (0.67) as expensive as Zurich. [TBD: the same checks on the 1,000 cities, from budget_quality.py.]
+Averaging confident chunks fixed the squeeze, and both hypotheses recognised cheap destinations: Hanoi scored 0.04 with either. They differed on expensive cities. The "visiting" hypothesis placed Oslo, Geneva, Zurich and Lisbon all between 0.44 and 0.53, so it could not tell expensive cities apart at all. The "prices" hypothesis was the only variant that moved on them (Oslo 0.69, Zurich 0.67), which is why the recommender uses it, but it still rated Lisbon (0.67) as expensive as Zurich. On the 1,000 cities, the known cities score the same as before, since their guides haven't changed, and the extremes show the same regional problem: Basra, Nashik and Qom are among the most expensive cities by confident "prices" scores, while Naples and Nijmegen are among the cheapest.
 
-The underlying reason is that travel guides describe prices relative to the local context ("cheaper than Amsterdam", "pricier than the rest of the country"), so the text supports comparisons within a region but not a single global scale. Budget is therefore used only as a soft signal in recommendations, for cities with at least three confident chunks, and never as a filter. [TBD]% of cities have no confident price chunks at all.
+The underlying reason is that travel guides describe prices relative to the local context ("cheaper than Amsterdam", "pricier than the rest of the country"), so the text supports comparisons within a region but not a single global scale. Budget is therefore used only as a soft signal in recommendations, for cities with at least three confident chunks, and never as a filter. 2% of cities have no confident price chunks at all, down from 11% in the first version, since famous cities have longer guides.
 
 ## Recommender
 
@@ -105,7 +120,7 @@ The share of the score given to feedback grows with the number of cities judged,
 
 Activity scores and similarities live on different scales: among the top candidates, activity scores fall in a narrow band, while raw similarities have their own spread. Similarities are therefore rescaled to the mean and spread of the activity scores before blending, so a weight means the same for both parts.
 
-Without a correction, the weighted average rewards all-rounders: cities in the top 30% for almost every label score well for almost any mix of activities. In the first version, Málaga appeared in 78% of first lists, ranking above the 82nd percentile on 10 of the 12 labels. Subtracting a share of each city's general level rewards cities that stand out on what this user chose, rather than on everything. This is the same idea as TF-IDF, where terms that appear everywhere count less.
+Without a correction, the weighted average rewards all-rounders: cities in the top 30% for almost every label score well for almost any mix of activities. In the first version, Málaga appeared in 78% of first lists, ranking above the 82nd percentile on 10 of the 12 labels. On the 1,000 cities, Morelia appeared in 89%. Subtracting a share of each city's general level rewards cities that stand out on what this user chose, rather than on everything. This is the same idea as TF-IDF, where terms that appear everywhere count less.
 
 The final list is diversified with at most two cities per country, since cities in the same country often have similar guides and score alike. Each recommendation is explained by up to three activities where the city stands out for this user, ranked by their contribution to the score, plus similarity and budget when they apply. Scores are only meaningful for ranking within one list, not as probabilities.
 
@@ -127,7 +142,7 @@ Tag similarity, by contrast, mostly repeated the quiz. After liking Da Nang, the
 
 ## Web demo
 
-The demo is a static page in `docs/`, published with GitHub Pages: `index.html`, `quiz.css`, `quiz.js` for the screens and `recommender.js` for the scoring. There is no server: the browser downloads the city data once (`docs/data/cities.json`, with the percentiles, general levels, budget bonuses, countries, continents, quiz and constants) and the embeddings as raw 32-bit floats (`docs/data/embeddings.bin`), then scores every city locally on each click.
+The demo is a static page in `docs/`, published with GitHub Pages: `index.html`, `quiz.css`, `quiz.js` for the screens and `recommender.js` for the scoring. There is no server: the browser downloads the city data once (`docs/data/cities.json`, 0.13 MB, with the percentiles, general levels, budget bonuses, countries, continents, quiz and constants) and the embeddings as raw 32-bit floats (`docs/data/embeddings.bin`, 1.54 MB), then scores every city locally on each click, in a few milliseconds.
 
 Running the scoring in the browser was chosen over two alternatives. A Python server would have kept a single implementation, but needs hosting that stays up and costs money for a portfolio demo. Precomputing every list would have worked for the quiz alone, but not for likes and dislikes, which can come in any combination. The price of scoring in the browser is a second implementation that could drift from the first. It's controlled in two ways: every constant is exported from Python rather than written again in JavaScript, and a parity test (`tests/js/parity.test.mjs`) runs 30 random users, with random continents, answers, likes and dislikes, through both versions and checks that every city, its rank, its reason and its score (to within rounding) match. The test runs in CI, so a change to one side that isn't made on the other fails the build.
 
@@ -147,7 +162,7 @@ In the first version, the run before tuning confirmed the manual tests and expos
 | Text | 0.44 | +0.23 |
 | Tags | 0.63 | −0.04 |
 
-Text similarity pulled lists towards the liked city's continent, while tag similarity did not. But one like replaced more than half the list, even though feedback had only 14% of the weight. The cause was the scale problem: the top candidates were all-rounders with nearly identical activity scores, so a small nudge reordered them. This led to the tuning below. With the final settings on the 1,000 cities, text similarity keeps [TBD]% of the list after one like and the regional pull is [TBD]. [TBD: whether Huế still rises after liking Da Nang, and how many personas share a city.]
+Text similarity pulled lists towards the liked city's continent, while tag similarity did not. But one like replaced more than half the list, even though feedback had only 14% of the weight. The cause was the scale problem: the top candidates were all-rounders with nearly identical activity scores, so a small nudge reordered them. This led to the tuning below. With the final settings on the 1,000 cities, text similarity keeps 81% of the list after one like and the regional pull is 0.00. Only El Nido is recommended to two personas, the Slow Explorer and the Trail Seeker, which is reasonable for a beach and nature town.
 
 ### Tuning: choosing constants by measurement
 The generality weight and the feedback prior were chosen with sweeps, each with a decision rule fixed before looking at the results, so the values are measured rather than adjusted until the output looks right. They were first chosen on the 1,608 cities and checked again on the 1,000, with the same rules.
@@ -158,24 +173,24 @@ The quiz now has 4,096 answer combinations. Running every sweep setting on all o
 
 | Weight | Distinct cities (quiz) | Most common city | Relevance change (quiz / personas) | Median population (quiz / personas) |
 |---|---|---|---|---|
-| 0 | [TBD] | [TBD] | 0 / 0 | [TBD] |
-| 0.25 | [TBD] | [TBD] | [TBD] | [TBD] |
-| **0.5** | **[TBD]** | **[TBD]** | **[TBD]** | **[TBD]** |
-| 0.75 | [TBD] | [TBD] | [TBD] | [TBD] |
-| 1 | [TBD] | [TBD] | [TBD] | [TBD] |
+| 0 | 205 | Morelia, 89% of lists | 0 / 0 | 592k / 281k |
+| 0.25 | 285 | Morelia, 69% | −0.7% / −1.0% | 497k / 220k |
+| **0.5** | **394** | **Morelia, 36%** | **−3.0% / −2.1%** | **363k / 227k** |
+| 0.75 | 542 | Sheki, 21% | −8.6% / −3.9% | 287k / 204k |
+| 1 | 598 | Fez, 14% | −17.8% / −7.9% | 273k / 177k |
 
 ![Coverage against relevance for each generality weight](figures/tuning_tradeoff.png)
 
-[TBD: what the sweep shows on the 1,000 cities, and whether 0.5 still passes the rule. In the first version, 0.5 doubled the number of cities the quiz could recommend for a 3% loss in relevance, and at 1 a small Cambodian town became the most common recommendation.]
+A weight of 0.5 nearly doubles the number of cities the quiz can recommend, from 205 to 394, for a 3% loss in relevance, and brings Morelia down from 89% of lists to 36%. At 0.75, relevance for quiz users falls by more than the 5% limit. The median population of recommended cities barely changes: every city in the catalogue is well known by construction, so the drift towards obscure towns that this check was designed to catch no longer happens. Coverage figures for the personas are left out, since with four lists they barely change.
 
 **Feedback prior.** Four values, doubling each time, were run on the persona scenarios. The rule: the smallest value where at least 75% of the quiz list survives one like on average, so feedback stays as responsive as possible without one click replacing the list.
 
 | Prior | Weight after one like | Mean overlap | Worst overlap | Regional pull |
 |---|---|---|---|---|
-| 6 | 0.14 | [TBD] | [TBD] | [TBD] |
-| **12** | **0.08** | **[TBD]** | **[TBD]** | **[TBD]** |
-| 24 | 0.04 | [TBD] | [TBD] | [TBD] |
-| 48 | 0.02 | [TBD] | [TBD] | [TBD] |
+| 6 | 0.14 | 0.63 | 0.5 | +0.06 |
+| **12** | **0.08** | **0.81** | **0.7** | **0.00** |
+| 24 | 0.04 | 0.89 | 0.8 | 0.00 |
+| 48 | 0.02 | 0.91 | 0.8 | 0.00 |
 
 The order mattered in the first version: before the generality weight was set, the same rule chose 24, because the packed all-rounders at the top made feedback oversensitive. Spreading out the top of the ranking fixed both problems at once. Results are in [`reports/tuning_generality.csv`](../reports/tuning_generality.csv) and [`reports/tuning_feedback.csv`](../reports/tuning_feedback.csv).
 
@@ -186,50 +201,70 @@ Two relevance measures are reported, one favouring each side, so that neither me
 
 | Method | Distinct cities | Most common city | Percentile match | Tag share | Median population |
 |---|---|---|---|---|---|
-| Popularity | 10 | [TBD] | [TBD] | [TBD] | [TBD] |
-| Tag count | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
-| Recommender | [TBD] | [TBD] | [TBD] | [TBD] | [TBD] |
+| Popularity | 10 | Shanghai, 100% | 0.52 | 0.33 | 14.7M |
+| Tag count | 304 | Caracas, 17% | 0.76 | 0.71 | 654k |
+| Recommender | 356 | Morelia, 38% | 0.82 | 0.64 | 474k |
 
-[TBD: interpretation. In the first version, popularity matched users no better than random cities, tag count was a strong baseline, and each method won on the measure that favours it, so the hand labels settled the comparison.] Results are in [`reports/baseline_comparison.csv`](../reports/baseline_comparison.csv).
+Popularity matches users no better than random cities would: an average city sits at the 50th percentile, and each tag covers about 30% of cities. Tag count is a strong baseline. Each method wins on the measure that favours it, so these numbers alone cannot say which one picks better cities. The median population of tag count is inflated by its tie-break, and isn't comparable. The hand labels below settle the comparison. Without the budget question, the recommender covers 356 cities rather than the 394 reported in tuning. Results are in [`reports/baseline_comparison.csv`](../reports/baseline_comparison.csv).
 
 ### Accuracy against hand labels
-Without labelled data, every check above measures how the system behaves, not whether its tags and picks are right. A small gold set gives an independent reference: [TBD] cities labelled for all twelve activities, with 1 meaning the activity is a real reason to visit, 0 meaning it isn't, and an empty cell where the answer was unclear ([TBD] of [TBD] cells).
+Without labelled data, every check above measures how the system behaves, not whether its tags and picks are right. A small gold set gives an independent reference: 39 cities labelled for all twelve activities, with 1 meaning the activity is a real reason to visit, 0 meaning it isn't, and an empty cell where the answer was unclear (4 of 468 cells).
 
-The cities come from two groups. [TBD] are famous cities that can be judged with confidence, used to measure tag accuracy. 20 are the cities on which the two personalised methods disagree most often across the sampled quiz answers: the 10 most frequent picks made only by the recommender and the 10 made only by tag count. The famous cities' labels were kept from the first version, and only the new disagreement cities were labelled, since a city's labels don't depend on which catalogue it's in. The labels were drafted with an LLM from general knowledge of each city and reviewed and corrected by hand. Labelling was blind: the table showed only city and country, in shuffled order, with no tags, scores or group. Since famous cities have long, rich guides, tag accuracy on them is probably an upper bound. The labels are in [`data/gold/gold_labels.csv`](../data/gold/gold_labels.csv).
+The cities come from two groups. 19 are famous cities that can be judged with confidence, used to measure tag accuracy. 20 are the cities on which the two personalised methods disagree most often across the sampled quiz answers: the 10 most frequent picks made only by the recommender and the 10 made only by tag count. 24 cities kept their labels from the first version and 15 were labelled for this one, since a city's labels don't depend on which catalogue it's in. The labels were drafted with an LLM from general knowledge of each city and reviewed and corrected by hand. Labelling was blind: the table showed only city and country, in shuffled order, with no tags, scores or group. Since famous cities have long, rich guides, tag accuracy on them is probably an upper bound. The labels are in [`data/gold/gold_labels.csv`](../data/gold/gold_labels.csv).
 
 **Tag accuracy.** Precision is the share of a label's tags that the hand labels confirm. Recall is the share of hand-labelled positives that carry the tag. The base rate is the share of cities labelled 1, the precision a random guess would reach. AUC measures the percentiles underneath the tags without any cut: the probability that a city labelled 1 has a higher percentile than one labelled 0, where 0.5 is random.
 
 | Label | Base rate | Precision | Recall | AUC |
 |---|---|---|---|---|
-| [TBD: one row per label, sorted by AUC] | | | | |
-| **All** | **[TBD]** | **[TBD]** | **[TBD]** | **[TBD]** |
+| Beaches | 0.26 | 0.88 | 0.70 | 0.96 |
+| Hiking | 0.45 | 0.82 | 0.53 | 0.88 |
+| Art | 0.51 | 0.71 | 0.75 | 0.82 |
+| History | 0.72 | 0.95 | 0.68 | 0.80 |
+| Nature | 0.44 | 0.75 | 0.35 | 0.80 |
+| Architecture | 0.82 | 0.96 | 0.69 | 0.75 |
+| Festivals | 0.57 | 0.79 | 0.52 | 0.71 |
+| Museums | 0.67 | 0.86 | 0.46 | 0.70 |
+| Relaxation | 0.37 | 0.64 | 0.64 | 0.68 |
+| Nightlife | 0.64 | 0.76 | 0.64 | 0.66 |
+| Food | 0.64 | 0.82 | 0.36 | 0.66 |
+| Shopping | 0.54 | 0.67 | 0.29 | 0.53 |
+| **All** | **0.55** | **0.81** | **0.55** | **0.75** |
 
 ![AUC of each activity label against hand labels](figures/tag_auc.png)
 
-[TBD: which groups of labels work. In the first version, concrete, physical features (beaches, hiking, nature, festivals) were ranked well, since a guide only describes a beach or a named festival when the city has one, while food, shopping, history and relaxation were ranked about as well as chance. These are the topics the Wikivoyage template guarantees text for: every guide has an Eat section, a Buy section and usually a History subsection, so every city has a strong paragraph about them and the strongest-chunk score cannot tell a food capital from an average town. Relative tags fixed how many cities get these labels, but not the order within them.] With [TBD] cities per label, single AUC values can be off by about 0.1, so the groups are more reliable than the order within them.
+Concrete, physical features (beaches, hiking, nature) are ranked best, since a guide only describes a beach or a trail when the city has one. History, art and architecture now rank well too, after the change from the strongest chunk to the average of the three strongest. Food and nightlife rank moderately (0.66), and shopping is still close to chance (0.53): almost every guide has a Buy section full of markets and malls, so even several strong paragraphs don't separate a shopping capital from an average city. With 39 cities per label, single AUC values can be off by about 0.1, so the groups are more reliable than the order within them.
 
 **Methods.** For every sampled quiz answer, each city recommended by only one of the two methods is scored by the weighted share of the user's activities that the hand labels say it offers. As a reference, the same score is computed for every gold city and every user.
 
 | Method | Judged picks | Distinct cities | Relevance |
 |---|---|---|---|
-| Recommender, exclusive picks | [TBD] | [TBD] | [TBD] |
-| Any gold city | [TBD] | [TBD] | [TBD] |
-| Tag count, exclusive picks | [TBD] | [TBD] | [TBD] |
+| Tag count, exclusive picks | 533 | 31 | 0.656 |
+| Recommender, exclusive picks | 576 | 25 | 0.605 |
+| Any gold city | 19,968 | 39 | 0.559 |
 
-[TBD: interpretation. In the first version, the recommender's exclusive picks scored 0.585 against 0.496 for tag count, on 17 and 15 cities, a gap that was suggestive rather than proven.] Results are in [`reports/gold_tag_accuracy.csv`](../reports/gold_tag_accuracy.csv) and [`reports/gold_method_comparison.csv`](../reports/gold_method_comparison.csv).
+This reverses the first version, where the recommender's picks scored 0.585 against 0.496 for tag count: on the 1,000 cities, tag count's exclusive picks fit users better, and both beat a random gold city. To test whether the generality correction caused this, the comparison was rerun at weights of 0, 0.25 and 0.5, with the reading fixed in advance.
+
+| Generality weight | Recommender | Tag count | Any gold city |
+|---|---|---|---|
+| 0 | 0.570 | 0.659 | 0.559 |
+| 0.25 | 0.578 | 0.655 | 0.559 |
+| **0.5** | **0.605** | **0.656** | **0.559** |
+
+The correction is not the cause: the recommender's picks improve steadily with it, while tag count stays at about 0.66. This supports the weight chosen in tuning with independent data, which tuning alone could not do, since it measures relevance with the same tags. Why tag count's picks fit better is not settled. One candidate is its tie-break by population, since the hand labels say large famous cities offer almost every activity. With 25 and 31 cities behind the averages, the gap of 0.05 is suggestive rather than proven. Results are in [`reports/gold_tag_accuracy.csv`](../reports/gold_tag_accuracy.csv) and [`reports/gold_method_comparison.csv`](../reports/gold_method_comparison.csv).
 
 ## Limitations
 
-- **Some labels barely rank cities.** [TBD: which labels, on the 1,000 cities.] The labels every Wikivoyage guide covers by template are the hardest to rank, so recommendations driven by them rely mostly on the other parts of the score.
+- **Some labels barely rank cities.** Shopping is ranked about as well as chance against hand labels, and food and nightlife only moderately, because every Wikivoyage guide covers them by template. Recommendations driven by these labels rely mostly on the other parts of the score.
+- **The recommender's picks fit hand labels less well than the tag-count baseline's.** The gap is 0.05 on about 25 to 30 cities each, and the generality correction is not its cause. A popularity prior is the next thing to test.
 - **The catalogue reflects English-language readers.** Page views come from English Wikivoyage, so cities popular with English-speaking travellers rank higher. The cap of 40 per country limits this, but a city famous mainly among, for example, Chinese or German travellers can still be missing.
-- **Large cities with district articles.** Wikivoyage splits its biggest cities into district pages, leaving the main article mostly about logistics. In the first version, Rome ranked in the bottom half of cities for history. [TBD: an example on the 1,000 cities.] Fetching district pages would fix this.
-- **Budget has no global scale.** [TBD: examples from budget_quality.py on the 1,000 cities; in the first version, Sydney (0.13) scored as cheaper than most cities, while Kyoto scored 0.99.] Guides describe prices relative to their own region. The small budget weight limits the damage, but these cities are still labelled affordable.
-- **One strong paragraph is enough for a tag.** Each label takes the strongest chunk, which helps multi-faceted cities but also means a single enthusiastic paragraph can max out a score. In the first version, Kolding in Denmark ranked first of all cities for both hiking and nature. [TBD: an example on the 1,000 cities, if there is one.]
+- **Content further down a guide can be missed.** Only the first two chunks of each section are used, so a long See section can hide what a city is known for: none of Kyoto's scored chunks mention its museums. Wikivoyage also splits its biggest cities into district pages, leaving the main article mostly about logistics, which made Rome rank in the bottom half for history in the first version. On the 1,000 cities, most of the biggest cities still have long main articles (Paris has 8,158 words), so coverage within an article matters more than district pages.
+- **Budget has no global scale.** Guides describe prices relative to their own region, so Basra and Qom rank among the most expensive cities, Naples and Nijmegen among the cheapest, and Denver is labelled affordable. The small budget weight limits the damage, but these cities are still labelled affordable or not.
+- **One guide can score high on everything.** A guide written enthusiastically throughout scores high on most labels: Gwangju ranks near the top for art, shopping, nightlife, festivals and food. The average of three chunks needs more than one enthusiastic paragraph, but not more than one enthusiastic writer. The generality correction limits how often such a city is recommended.
 - **Text similarity follows language.** Liking a city mostly pulls in cities that share its language and culture, as the Tenerife example and the embedding map show. The small feedback weight keeps this effect modest after one like, but it grows with more feedback. Choosing a continent reduces it.
 - **Small continents run out.** With at most two cities per country, a continent with few countries in the catalogue can't fill 30 recommendations. The demo says so, and suggests "Anywhere".
-- **Pure tastes favour smaller specialist cities.** The generality penalty helps mixed quiz users, but for single-focus users it promotes cities with short, focused guides. In the first version, Humenné in Slovakia became the Culture Hunter's first recommendation. [TBD: whether this still happens with a catalogue of famous cities.]
+- **Pure tastes used to favour small specialist towns.** The generality penalty helps mixed quiz users, but for single-focus users it promotes cities with focused guides. In the first version, Humenné in Slovakia became the Culture Hunter's first recommendation. With a catalogue of famous cities this has mostly gone: the personas' top cities are now Punta Cana, Prague, El Nido and Fukuoka.
 - **The evaluation checks behaviour more than quality.** The hand labels measure whether tags and picks match what a city offers, but not whether the suggestions are trips people would actually choose. That would need data on real trips or real users' feedback on these cities.
-- **The gold set is small and LLM-assisted.** [TBD] cities are enough to separate labels that work from labels that don't, but not to rank labels precisely. The labels were drafted with an LLM and reviewed by one person, so a second, independent annotator would make them stronger.
+- **The gold set is small and LLM-assisted.** 39 cities are enough to separate labels that work from labels that don't, but not to rank labels precisely. The labels were drafted with an LLM and reviewed by one person, so a second, independent annotator would make them stronger.
 
 ## Tests
 
@@ -273,21 +308,25 @@ python -m travel_recsys.evaluation.personas
 python -m travel_recsys.evaluation.tuning
 python -m travel_recsys.evaluation.baseline
 python -m travel_recsys.evaluation.gold_eval
+python -m travel_recsys.evaluation.compare_aggregation
 python -m travel_recsys.evaluation.figures
 python -m travel_recsys.models.export_demo
 node --test tests/js/parity.test.mjs
 ```
 
-`gold_sample.py` draws the cities for the hand labels. It reuses every label already in `data/gold/gold_labels.csv` and leaves only new cities empty, so rerunning it never loses work. The first time it runs over existing labels, it saves a copy as `gold_labels_1608.csv`.
+`gold_sample.py` draws the cities for the hand labels. It reuses every label already in `data/gold/gold_labels.csv`, including cells left empty as unclear, and leaves only new cities empty, so rerunning it never loses work. The first time it runs over existing labels, it saves a copy as `gold_labels_1608.csv`. It is not rerun after a change to the tags, so that every version is compared on the same cities.
+
+How chunk scores are combined is set by `AGGREGATION` and `CHUNKS_USED` in `f050tags.py`. Changing them and rerunning `f050tags` takes minutes, since every chunk's score is already saved.
 
 ## Planned experiments
 
-- Averaging over chunks instead of taking the strongest one for food, shopping and history, or leaving out the section that always mentions them, measured against the hand labels
+- A small popularity bonus from page views in the recommender's score, to test whether it closes the gap with the tag-count baseline on hand labels
+- Scoring more chunks of the longest sections, or all of them (about 30,000 chunks, 2.5 times the current run), to recover content further down a guide, such as Kyoto's museums
+- Leaving out the Buy section for shopping, which every guide fills by template, measured against the hand labels
 - Scoring the embedding-similarity baseline against the hand labels, to confirm the zero-shot choice on independent data
 - A larger gold set with a second, independent annotator
-- `deberta-v3-base-zeroshot-v2.0` vs `deberta-v3-large-zeroshot-v2.0` for tagging
+- `deberta-v3-base-zeroshot-v2.0` vs `deberta-v3-large-zeroshot-v2.0` for tagging, with the winning aggregation, at about a third of the run time
 - Including the Buy section as a budget signal
-- An improved embedding baseline that takes the maximum similarity over chunks instead of the city average
 - A country-level price index combined with text-based budget scores
 - Fetching Wikivoyage district pages for the largest cities
 - Page views from every language edition of Wikivoyage, to measure fame beyond English-speaking readers

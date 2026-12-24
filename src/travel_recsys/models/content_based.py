@@ -18,6 +18,7 @@ GENERALITY_WEIGHT = 0.5
 FEEDBACK_PRIOR = 12
 DISLIKE_WEIGHT = 0.5
 BUDGET_WEIGHT = 0.2
+POPULARITY_WEIGHT = 0.1
 BUDGET_COLUMN = "prices_confident_mean"
 BUDGET_COUNT_COLUMN = "prices_n_confident"
 MIN_CONFIDENT_CHUNKS = 3
@@ -26,11 +27,11 @@ MATCH_PERCENTILE = 1 - TOP_SHARE
 MAX_REASONS = 3
 TOP_K = 10
 CONTINENT_OVERRIDES = {"TR": "EU"}
+SCORE_DECIMALS = 9
 
 
 def load_continents(path=DATA_RAW / "countryInfo.txt") -> dict[str, str]:
-    """Country code to continent code from GeoNames, with the project's 
-    own corrections,such as Turkey in Europe."""
+    """Country code to continent code from GeoNames, with the project's own corrections, such as Turkey in Europe."""
     continents = {}
     with open(path, encoding="utf-8") as file:
         for line in file:
@@ -42,12 +43,12 @@ def load_continents(path=DATA_RAW / "countryInfo.txt") -> dict[str, str]:
 
 
 def load_city_data() -> tuple[pd.DataFrame, np.ndarray]:
-    """One table with every city's percentiles, budget, country and continent,
-    aligned row by row with the embeddings."""
+    """Every city's percentiles, budget, popularity, country and continent, aligned with the embeddings."""
     embeddings = np.load(ARTIFACTS / "city_embeddings.npy")
     index = pd.read_csv(ARTIFACTS / "city_index.csv", keep_default_na=False)
     tags = pd.read_csv(relative_output_path()).drop(columns="title")
     budget = pd.read_csv(budget_output_path(), usecols=["geonameid", BUDGET_COLUMN, BUDGET_COUNT_COLUMN])
+    views = pd.read_csv(DATA_INTERIM / "pageviews.csv", usecols=["geonameid", "views"])
     countries = pd.read_csv(
         DATA_INTERIM / "matched_cities.csv",
         usecols=["geonameid", "country_code"],
@@ -57,9 +58,11 @@ def load_city_data() -> tuple[pd.DataFrame, np.ndarray]:
     cities = (
         index.merge(tags, on="geonameid", how="left")
         .merge(budget, on="geonameid", how="left")
+        .merge(views, on="geonameid", how="left")
         .merge(countries, on="geonameid", how="left")
     )
     cities["tags"] = cities["tags"].fillna("")
+    cities["popularity"] = cities["views"].rank(pct=True).fillna(0.0)
     cities["continent"] = cities["country_code"].map(load_continents()).fillna("")
     if len(cities) != len(embeddings):
         raise ValueError(f"{len(cities)} cities but {len(embeddings)} embeddings")
@@ -144,6 +147,13 @@ def budget_adjustment(cities, budget) -> pd.Series:
     return BUDGET_WEIGHT * cheapness
 
 
+def popularity_bonus(cities, popularity_weight=POPULARITY_WEIGHT) -> pd.Series:
+    """A share of each city's page-view percentile, so that among similar matches the better-known city wins."""
+    if popularity_weight == 0:
+        return pd.Series(0.0, index=cities.index)
+    return popularity_weight * cities["popularity"]
+
+
 def diversify(ranked, k, max_per_country) -> pd.DataFrame:
     """Walk down the ranking and keep cities until k are chosen, with at most max_per_country per country."""
     chosen = []
@@ -175,6 +185,7 @@ def explain(row, activity_weights, liked, budget) -> str:
 def recommend(
     cities, vectors, activity_weights=None, liked=(), disliked=(), budget="any", k=TOP_K,
     generality_weight=GENERALITY_WEIGHT, feedback_prior=FEEDBACK_PRIOR, continent=None,
+    popularity_weight=POPULARITY_WEIGHT,
 ) -> pd.DataFrame:
     """Top k cities for a user, with scores and reasons; vectors decide what 'similar' means."""
     activity_weights = activity_weights or {}
@@ -196,13 +207,14 @@ def recommend(
         (1 - similarity_weight) * scored["activity"]
         + similarity_weight * scored["similarity"]
         + scored["budget_bonus"]
-    )
+        + popularity_bonus(cities, popularity_weight)
+    ).round(SCORE_DECIMALS)
 
     judged = set(liked) | set(disliked)
     candidates = scored[~scored["title"].isin(judged)]
     if continent:
         candidates = candidates[candidates["continent"] == continent]
-    ranked = candidates.sort_values("score", ascending=False)
+    ranked = candidates.sort_values("score", ascending=False, kind="stable")
     top = diversify(ranked, k, MAX_PER_COUNTRY)
     top["reason"] = top.apply(lambda row: explain(row, activity_weights, liked, budget), axis=1)
     return top[["title", "country_code", "score", "reason"]].round(3).reset_index(drop=True)

@@ -25,9 +25,11 @@ def settings() -> dict:
         "generality_weight": cb.GENERALITY_WEIGHT,
         "feedback_prior": cb.FEEDBACK_PRIOR,
         "dislike_weight": cb.DISLIKE_WEIGHT,
+        "popularity_weight": cb.POPULARITY_WEIGHT,
         "match_percentile": cb.MATCH_PERCENTILE,
         "max_reasons": cb.MAX_REASONS,
         "max_per_country": cb.MAX_PER_COUNTRY,
+        "score_decimals": cb.SCORE_DECIMALS,
     }
 
 
@@ -41,6 +43,7 @@ def city_table(cities) -> dict:
         "percentiles": percentiles.to_numpy().tolist(),
         "general": cb.general_level(cities).tolist(),
         "budget_bonus": cb.budget_adjustment(cities, "affordable").tolist(),
+        "popularity": cities["popularity"].tolist(),
     }
 
 
