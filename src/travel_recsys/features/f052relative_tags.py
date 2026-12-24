@@ -1,10 +1,12 @@
 import pandas as pd
 
-from travel_recsys.config import TOP_SHARE, relative_output_path
+from travel_recsys.config import ACTIVITY_LABELS, TOP_SHARE, relative_output_path
 from travel_recsys.features.f050tags import (
-    ACTIVITY_LABELS,
+    CHUNKS_USED,
     MAX_TAGS,
     TAG_THRESHOLD,
+    aggregate,
+    chunk_output_path,
     output_path,
 )
 
@@ -16,9 +18,15 @@ def label_percentiles(scores) -> pd.DataFrame:
     return scores[ACTIVITY_LABELS].rank(pct=True)
 
 
-def eligible_labels(scores, percentiles) -> pd.DataFrame:
-    """True where a city is in the top TOP_SHARE for a label and its score is at least TAG_THRESHOLD."""
-    return (percentiles >= 1 - TOP_SHARE) & (scores[ACTIVITY_LABELS] >= TAG_THRESHOLD)
+def strongest_chunks(n_cities) -> pd.DataFrame:
+    """Each city's single strongest chunk per label: the evidence that a label applies at all."""
+    chunks = pd.read_csv(chunk_output_path())
+    return aggregate(chunks, n_cities, method="max", chunks_used=CHUNKS_USED)
+
+
+def eligible_labels(percentiles, evidence) -> pd.DataFrame:
+    """True where a city is in the top TOP_SHARE for a label and its strongest chunk is at least TAG_THRESHOLD."""
+    return (percentiles >= 1 - TOP_SHARE) & (evidence[ACTIVITY_LABELS] >= TAG_THRESHOLD)
 
 
 def relative_tags(percentiles, eligible) -> pd.Series:
@@ -33,7 +41,7 @@ def relative_tags(percentiles, eligible) -> pd.Series:
 def main():
     scores = pd.read_csv(output_path(), dtype={"title": str})
     percentiles = label_percentiles(scores)
-    eligible = eligible_labels(scores, percentiles)
+    eligible = eligible_labels(percentiles, strongest_chunks(len(scores)))
 
     result = pd.concat([scores[["geonameid", "title"]], percentiles.add_suffix("_pct").round(3)], axis=1)
     result["tags"] = relative_tags(percentiles, eligible)

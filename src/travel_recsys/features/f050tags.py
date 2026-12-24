@@ -9,12 +9,12 @@ ACTIVITY_SECTIONS = ["intro", "understand", "see", "do", "eat", "drink", "buy"]
 ACTIVITY_TEMPLATE = "This place is good for {}."
 
 SCORED_CHUNKS_PER_SECTION = 3
-CHUNKS_USED = 3
+CHUNKS_USED = 2
 TAG_THRESHOLD = 0.75
 MAX_TAGS = 5
 
 AGGREGATIONS = ["max", "top3_mean", "share_above"]
-AGGREGATION = "max"
+AGGREGATION = "top3_mean"
 TOP_N_CHUNKS = 3
 SHARE_THRESHOLD = 0.9
 
